@@ -7,6 +7,37 @@ $isAdmin = in_array($page, ['admin', 'meals', 'categories', 'users', 'reviews'],
 $isUser = in_array($page, ['profile', 'favorites', 'history', 'settings'], true);
 $pageFolder = $isAdmin ? 'admin' : ($isUser ? 'user' : 'guest');
 $pageView = __DIR__ . '/' . $pageFolder . '/' . $page . '.php';
+$seoDescriptions = [
+    'home' => 'Random Food giúp bạn chọn món ăn hôm nay nhanh gọn, khám phá món ngon theo vùng miền và lưu món yêu thích.',
+    'explore' => 'Tìm kiếm và lọc món ăn theo danh mục, vùng miền để chọn món phù hợp hôm nay.',
+    'random' => 'Ngẫu nhiên chọn một món ngon phù hợp với sở thích và nhu cầu của bạn.',
+    'detail' => $currentMeal ? 'Khám phá ' . $currentMeal['name'] . ': mô tả, giá tham khảo, thời gian chuẩn bị và đánh giá.' : 'Thông tin chi tiết món ăn.',
+];
+$seoDescription = $seoDescriptions[$page] ?? PAGE_META[$page][1];
+$seoTitle = $page === 'detail' && $currentMeal
+    ? $currentMeal['name'] . ' — Random Food'
+    : $pageTitle . ' — Random Food';
+$canonicalUrl = absolute_url(route_url($page, $page === 'detail' && $currentMeal ? ['id' => $currentMeal['id']] : []));
+$isIndexable = !in_array($page, ['login', 'register', 'profile', 'favorites', 'history', 'settings', 'admin', 'meals', 'categories', 'users', 'reviews'], true);
+$shareImage = $page === 'detail' && $currentMeal && !empty($currentMeal['image'])
+    ? $currentMeal['image']
+    : 'styles.css';
+
+$breadcrumbItems = [
+    '@type' => 'BreadcrumbList',
+    'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Trang chủ', 'item' => absolute_url('/')],
+    ],
+];
+if ($page !== 'home') {
+    $breadcrumbItems['itemListElement'][] = [
+        '@type' => 'ListItem',
+        'position' => 2,
+        'name' => $pageTitle,
+        'item' => $canonicalUrl,
+    ];
+}
+$structuredData = [$breadcrumbItems];
 ?>
 <!doctype html>
 <html lang="vi">
@@ -14,10 +45,83 @@ $pageView = __DIR__ . '/' . $pageFolder . '/' . $page . '.php';
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fff0e6">
-  <meta name="description" content="RandomFood giúp bạn chọn món ăn hôm nay nhanh gọn và vui vẻ.">
-  <title><?= h($pageTitle) ?> — Random Food</title>
+  <meta name="description" content="<?= h($seoDescription) ?>">
+  <meta name="robots" content="<?= $isIndexable ? 'index, follow, max-image-preview:large' : 'noindex, follow' ?>">
+  <link rel="canonical" href="<?= h($canonicalUrl) ?>">
+  <meta property="og:type" content="<?= $page === 'detail' ? 'article' : 'website' ?>">
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:site_name" content="Random Food">
+  <meta property="og:title" content="<?= h($seoTitle) ?>">
+  <meta property="og:description" content="<?= h($seoDescription) ?>">
+  <meta property="og:url" content="<?= h($canonicalUrl) ?>">
+  <?php if ($shareImage !== 'styles.css'): ?><meta property="og:image" content="<?= h(absolute_url($shareImage)) ?>"><?php endif; ?>
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<?= h($seoTitle) ?>">
+  <meta name="twitter:description" content="<?= h($seoDescription) ?>">
+  <?php if ($shareImage !== 'styles.css'): ?><meta name="twitter:image" content="<?= h(absolute_url($shareImage)) ?>"><?php endif; ?>
+  <title><?= h($seoTitle) ?></title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🍜%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css?v=<?= h((string)filemtime(__DIR__ . '/../styles.css')) ?>">
+  <?php
+  if ($page === 'home') {
+      $structuredData[] = [
+          '@type' => 'WebSite',
+          '@id' => absolute_url('/#website'),
+          'url' => absolute_url('/'),
+          'name' => 'Random Food',
+          'inLanguage' => 'vi-VN',
+          'description' => $seoDescription,
+          'potentialAction' => [
+              '@type' => 'SearchAction',
+              'target' => absolute_url('/explore?q={search_term_string}'),
+              'query-input' => 'required name=search_term_string',
+          ],
+      ];
+      $structuredData[] = [
+          '@type' => 'Organization',
+          '@id' => absolute_url('/#organization'),
+          'name' => 'Random Food',
+          'url' => absolute_url('/'),
+      ];
+  }
+  if ($page === 'explore') {
+      $items = [];
+      foreach (array_slice($visibleMeals, 0, 20) as $position => $meal) {
+          $items[] = [
+              '@type' => 'ListItem',
+              'position' => $position + 1,
+              'url' => absolute_url(route_url('detail', ['id' => $meal['id']])),
+              'name' => $meal['name'],
+          ];
+      }
+      $structuredData[] = ['@type' => 'CollectionPage', 'name' => $pageTitle, 'description' => $seoDescription, 'mainEntity' => ['@type' => 'ItemList', 'itemListElement' => $items]];
+  }
+  if ($page === 'detail' && $currentMeal) {
+      $detailSchema = [
+          '@type' => 'WebPage',
+          'name' => $currentMeal['name'],
+          'description' => $seoDescription,
+          'url' => $canonicalUrl,
+          'inLanguage' => 'vi-VN',
+      ];
+      if (!empty($currentMeal['image'])) {
+          $detailSchema['image'] = absolute_url($currentMeal['image']);
+      }
+      if (!empty($currentMeal['rating']) && (int)$currentMeal['reviews'] > 0) {
+          $detailSchema['aggregateRating'] = [
+              '@type' => 'AggregateRating',
+              'ratingValue' => (string)(float)$currentMeal['rating'],
+              'reviewCount' => (int)$currentMeal['reviews'],
+              'bestRating' => '5',
+              'worstRating' => '1',
+          ];
+      }
+      $structuredData[] = $detailSchema;
+  }
+  foreach ($structuredData as $schema) {
+      echo json_ld(['@context' => 'https://schema.org'] + $schema);
+  }
+  ?>
 </head>
 <body>
 <header class="site-header">

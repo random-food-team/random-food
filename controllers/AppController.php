@@ -19,9 +19,16 @@ final class AppController
 
     public function run(): void
     {
-        $page = (string)($_GET['page'] ?? 'home');
+        $page = $this->pageFromRequest();
         if (!in_array($page, $this->pages, true)) {
             $page = 'home';
+        }
+
+        $requestPath = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['page']) && basename($requestPath) === 'index.php') {
+            $params = $_GET;
+            unset($params['page']);
+            $this->redirect($page, $params);
         }
 
         if (in_array($page, ['admin', 'meals', 'categories', 'users', 'reviews'], true) && !$this->model->isAdmin()) {
@@ -54,6 +61,29 @@ final class AppController
         unset($_SESSION['randomfood_flash']);
         $pageTitle = page_title($page);
         require __DIR__ . '/../views/layout.php';
+    }
+
+    private function pageFromRequest(): string
+    {
+        $requestedPage = (string)($_GET['page'] ?? '');
+        if ($requestedPage !== '') {
+            return $requestedPage;
+        }
+
+        $requestUri = (string)($_SERVER['REQUEST_URI'] ?? '/');
+        $path = rawurldecode((string)parse_url($requestUri, PHP_URL_PATH));
+        $scriptName = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+        $basePath = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+        if ($basePath !== '' && str_starts_with($path, $basePath . '/')) {
+            $path = substr($path, strlen($basePath));
+        }
+
+        $path = trim($path, '/');
+        if ($path === '' || $path === 'index.php') {
+            return 'home';
+        }
+
+        return explode('/', $path, 2)[0];
     }
 
     private function handlePost(string $page): never
