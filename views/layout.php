@@ -21,7 +21,7 @@ $canonicalUrl = absolute_url(route_url($page, $page === 'detail' && $currentMeal
 $isIndexable = !in_array($page, ['login', 'register', 'profile', 'favorites', 'history', 'settings', 'admin', 'meals', 'categories', 'users', 'reviews'], true);
 $shareImage = $page === 'detail' && $currentMeal && !empty($currentMeal['image'])
     ? $currentMeal['image']
-    : 'styles.css';
+    : 'assets/random-food-logo.png';
 
 $breadcrumbItems = [
     '@type' => 'BreadcrumbList',
@@ -60,7 +60,8 @@ $structuredData = [$breadcrumbItems];
   <meta name="twitter:description" content="<?= h($seoDescription) ?>">
   <?php if ($shareImage !== 'styles.css'): ?><meta name="twitter:image" content="<?= h(absolute_url($shareImage)) ?>"><?php endif; ?>
   <title><?= h($seoTitle) ?></title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🍜%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" href="assets/random-food-logo.png">
+  <link rel="apple-touch-icon" href="assets/random-food-logo.png">
   <link rel="stylesheet" href="styles.css?v=<?= h((string)filemtime(__DIR__ . '/../styles.css')) ?>">
   <?php
   if ($page === 'home') {
@@ -125,7 +126,7 @@ $structuredData = [$breadcrumbItems];
 </head>
 <body>
 <header class="site-header">
-  <a class="brand" href="<?= h(route_url('home')) ?>"><span class="brand-icon">✳</span><span>Random <b>Food</b></span></a>
+  <a class="brand" href="<?= h(route_url('home')) ?>"><img class="brand-icon" src="assets/random-food-logo.png" alt="" width="30" height="30"><span>Random <b>Food</b></span></a>
   <nav class="main-nav" aria-label="Điều hướng chính">
     <?php foreach (['home' => 'Trang chủ', 'explore' => 'Khám phá', 'random' => 'Random Food'] as $route => $label): ?>
       <a class="nav-link <?= $page === $route ? 'is-active' : '' ?>" href="<?= h(route_url($route)) ?>"<?= $page === $route ? ' aria-current="page"' : '' ?>><?= h($label) ?></a>
@@ -165,7 +166,7 @@ $structuredData = [$breadcrumbItems];
   <?php endif; ?>
 </main>
 <footer class="site-footer">
-  <a class="brand footer-brand" href="<?= h(route_url('home')) ?>"><span class="brand-icon">✳</span><span>Random <b>Food</b></span></a>
+  <a class="brand footer-brand" href="<?= h(route_url('home')) ?>"><img class="brand-icon" src="assets/random-food-logo.png" alt="" width="26" height="26"><span>Random <b>Food</b></span></a>
   <p>Mỗi bữa ăn, một khám phá mới. <span>♡</span></p>
   <div><a href="<?= h(route_url('settings')) ?>">Cài đặt</a><?php if ($isAdminUser): ?><a href="<?= h(route_url('admin')) ?>">Quản trị</a><?php endif; ?></div>
 </footer>

@@ -97,12 +97,9 @@ textarea:focus-visible {
 .brand-icon {
   width: 30px;
   height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 9px 9px 9px 2px;
-  color: white;
-  background: var(--orange);
-  font-size: 19px;
+  display: block;
+  object-fit: contain;
+  border-radius: 8px;
 }
 
 .main-nav,
