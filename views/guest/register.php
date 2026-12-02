@@ -7,6 +7,13 @@
     <label>Email<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
     <label>Mật khẩu<input name="password" type="password" minlength="6" autocomplete="new-password" required placeholder="Ít nhất 6 ký tự"></label>
     <button class="button button-primary auth-submit" type="submit">Đăng ký <span>→</span></button>
+    <?php if (OAuthProvider::isConfigured('google') || OAuthProvider::isConfigured('facebook')): ?>
+      <div class="auth-divider"><span>hoặc đăng ký bằng</span></div>
+      <div class="social-login-buttons">
+        <?php if (OAuthProvider::isConfigured('google')): ?><a class="social-login-button" href="<?= h(route_url('oauth-google')) ?>"><strong class="google-mark">G</strong> Google</a><?php endif; ?>
+        <?php if (OAuthProvider::isConfigured('facebook')): ?><a class="social-login-button" href="<?= h(route_url('oauth-facebook')) ?>"><strong class="facebook-mark">f</strong> Facebook</a><?php endif; ?>
+      </div>
+    <?php endif; ?>
     <p class="auth-switch">Đã có tài khoản? <a href="<?= h(route_url('login')) ?>">Đăng nhập</a></p>
   </form>
 </section>

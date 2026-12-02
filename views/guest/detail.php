@@ -1,7 +1,39 @@
 <?php if (!$currentMeal): ?>
   <div class="empty-card"><span>🍽️</span><h2>Không tìm thấy món ăn</h2><a class="button button-primary" href="<?= h(route_url('explore')) ?>">Khám phá món ăn</a></div>
 <?php else: ?>
-  <div class="back-link"><a href="<?= h(route_url('explore')) ?>">← Quay lại khám phá</a></div>
+  <?php
+  $recentMeals = [];
+  $seenMealIds = [$currentMeal['id'] => true];
+  foreach ($state['history'] as $entry) {
+      $mealId = (string)($entry['mealId'] ?? '');
+      if ($mealId === '' || isset($seenMealIds[$mealId])) {
+          continue;
+      }
+      foreach ($meals as $meal) {
+          if ($meal['id'] === $mealId) {
+              $recentMeals[] = $meal;
+              $seenMealIds[$mealId] = true;
+              break;
+          }
+      }
+      if (count($recentMeals) === 3) {
+          break;
+      }
+  }
+  ?>
+  <div class="detail-backbar">
+    <a class="detail-back-link" href="<?= h(route_url('explore')) ?>">← Quay lại khám phá</a>
+    <?php if ($recentMeals): ?>
+      <nav class="recent-dishes" aria-label="Món đã chọn gần đây">
+        <span class="recent-dishes-label">Món vừa chọn</span>
+        <div class="recent-dishes-list">
+          <?php foreach ($recentMeals as $meal): ?>
+            <a href="<?= h(route_url('detail', ['id' => $meal['id']])) ?>">↶ <?= h($meal['name']) ?></a>
+          <?php endforeach; ?>
+        </div>
+      </nav>
+    <?php endif; ?>
+  </div>
   <section class="detail-layout">
     <?= render_meal_image($currentMeal, 'detail-image') ?>
     <div class="detail-copy"><span class="meal-category"><?= h(category_name($currentMeal, $state['categories'])) ?> · <?= h($currentMeal['location']) ?></span><h1><?= h($currentMeal['name']) ?></h1>

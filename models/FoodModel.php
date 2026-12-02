@@ -283,6 +283,39 @@ final class FoodModel
         $this->startUserSession($account['id']);
     }
 
+    public function loginWithOAuth(string $name, string $email): void
+    {
+        $name = trim($name);
+        $email = strtolower(trim($email));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('Email từ nhà cung cấp đăng nhập không hợp lệ.');
+        }
+
+        $statement = $this->db->prepare('SELECT id, role, status FROM users WHERE email = :email');
+        $statement->execute(['email' => $email]);
+        $account = $statement->fetch();
+        if ($account) {
+            if ($account['status'] !== 'Hoạt động') {
+                throw new RuntimeException('Tài khoản này hiện không hoạt động.');
+            }
+            if ($account['role'] === 'admin') {
+                throw new RuntimeException('Tài khoản quản trị vui lòng đăng nhập bằng email và mật khẩu.');
+            }
+            $this->startUserSession($account['id']);
+            return;
+        }
+
+        if ($name === '') {
+            $name = strstr($email, '@', true) ?: $email;
+        }
+        $id = 'user-' . bin2hex(random_bytes(12));
+        $insert = $this->db->prepare(
+            "INSERT INTO users (id, name, email, role, status) VALUES (:id, :name, :email, 'user', 'Hoạt động')"
+        );
+        $insert->execute(['id' => $id, 'name' => $name, 'email' => $email]);
+        $this->startUserSession($id);
+    }
+
     public function logout(): void
     {
         unset($_SESSION['randomfood']['userId']);
