@@ -6,6 +6,7 @@
     <label>Họ và tên<input name="name" type="text" autocomplete="name" required placeholder="Tên của bạn"></label>
     <label>Email<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
     <label>Mật khẩu<input name="password" type="password" minlength="6" autocomplete="new-password" required placeholder="Ít nhất 6 ký tự"></label>
+    <label>Nhập lại mật khẩu<input name="password_confirm" type="password" minlength="6" autocomplete="new-password" required placeholder="Nhập lại mật khẩu"></label>
     <button class="button button-primary auth-submit" type="submit">Đăng ký <span>→</span></button>
     <?php if (RandomFoodOAuthProvider::isConfigured('google') || RandomFoodOAuthProvider::isConfigured('facebook')): ?>
       <div class="auth-divider"><span>hoặc đăng ký bằng</span></div>
