@@ -246,7 +246,7 @@ final class AppController
         $provider = strpos($page, 'google') !== false ? 'google' : 'facebook';
         if ($page === 'oauth-' . $provider) {
             try {
-                OAuthProvider::start($provider);
+                RandomFoodOAuthProvider::start($provider);
             } catch (RuntimeException $error) {
                 $_SESSION['randomfood_flash'] = $error->getMessage();
                 $this->redirect('login');
@@ -263,7 +263,7 @@ final class AppController
             if ($code === '') {
                 throw new RuntimeException('Không nhận được mã xác thực. Vui lòng thử đăng nhập lại.');
             }
-            $identity = OAuthProvider::identityFromCallback(
+            $identity = RandomFoodOAuthProvider::identityFromCallback(
                 $provider,
                 $code,
                 (string)($_GET['state'] ?? '')

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-final class OAuthProvider
+final class RandomFoodOAuthProvider
 {
     public static function isConfigured(string $provider): bool
     {
