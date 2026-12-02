@@ -102,7 +102,7 @@ function render_meal_card(array $meal, array $state): string
         . '<span class="meal-card-info"><span class="meal-category">' . h(category_name($meal, $state['categories'])) . ' · ' . h($meal['location']) . '</span>'
         . '<strong>' . h($meal['name']) . '</strong><span class="meal-card-meta"><span>★ ' . (!empty($meal['rating']) ? number_format((float)$meal['rating'], 1) : 'Mới')
         . '</span><span>' . h($meal['price']) . '</span></span></span></a>'
-        . post_form_open('toggle-favorite', (string)($_GET['page'] ?? 'home'), 'favorite-form')
+        . post_form_open('toggle-favorite', (string)($GLOBALS['rf_current_page'] ?? $_GET['page'] ?? 'home'), 'favorite-form')
         . '<input type="hidden" name="id" value="' . h($meal['id']) . '"><button class="favorite-button ' . ($favorite ? 'is-favorite' : '') . '" type="submit" aria-label="' . ($favorite ? 'Bỏ yêu thích' : 'Thêm vào yêu thích') . '" aria-pressed="' . ($favorite ? 'true' : 'false') . '">' . ($favorite ? '♥' : '♡') . '</button></form></article>';
     return $html;
 }

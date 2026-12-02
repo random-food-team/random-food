@@ -36,12 +36,11 @@ final class FoodModel
     {
         $this->db = Database::connect();
         if (!isset($_SESSION['randomfood']) || !is_array($_SESSION['randomfood'])) {
-            $_SESSION['randomfood'] = [
-                'guestFavorites' => [],
-                'guestHistory' => [],
-                'settings' => ['region' => 'Tất cả', 'vegetarianOnly' => false, 'notifications' => true],
-            ];
+            $_SESSION['randomfood'] = [];
         }
+        $_SESSION['randomfood']['guestFavorites'] ??= [];
+        $_SESSION['randomfood']['guestHistory'] ??= [];
+        $_SESSION['randomfood']['settings'] ??= ['region' => 'Tất cả', 'vegetarianOnly' => false, 'notifications' => true];
     }
 
     public function state(): array
@@ -237,7 +236,7 @@ final class FoodModel
         }
     }
 
-    public function register(string $name, string $email, string $password): void
+    public function register(string $name, string $email, string $password, string $confirmPassword = ''): void
     {
         $name = trim($name);
         $email = strtolower(trim($email));
@@ -249,6 +248,9 @@ final class FoodModel
         }
         if (strlen($password) < 6) {
             throw new RuntimeException('Mật khẩu cần có ít nhất 6 ký tự.');
+        }
+        if ($confirmPassword !== '' && $password !== $confirmPassword) {
+            throw new RuntimeException('Mật khẩu nhập lại không khớp.');
         }
         $duplicate = $this->db->prepare('SELECT 1 FROM users WHERE email = :email');
         $duplicate->execute(['email' => $email]);
@@ -377,6 +379,156 @@ final class FoodModel
         }
     }
 
+
+    public function pickRandomFromFavorites(): ?array
+    {
+        $state = $this->state();
+        $favoriteIds = $state['favorites'];
+        if ($favoriteIds === []) {
+            return null;
+        }
+        $meals = array_values(array_filter(
+            $this->meals(),
+            static fn(array $meal): bool => in_array($meal['id'], $favoriteIds, true)
+        ));
+        if ($meals === []) {
+            return null;
+        }
+        $meal = $meals[random_int(0, count($meals) - 1)];
+        $this->recordHistory($meal['id']);
+        return $meal;
+    }
+
+    public function clearFavorites(): void
+    {
+        $user = $this->currentUser();
+        if ($user) {
+            $statement = $this->db->prepare('DELETE FROM favorites WHERE user_id = :user_id');
+            $statement->execute(['user_id' => $user['id']]);
+            return;
+        }
+        $_SESSION['randomfood']['guestFavorites'] = [];
+    }
+
+    public function removeHistoryItem(int $historyId, ?int $guestIndex = null): void
+    {
+        $user = $this->currentUser();
+        if ($user) {
+            $statement = $this->db->prepare('DELETE FROM random_history WHERE id = :id AND user_id = :user_id');
+            $statement->execute(['id' => $historyId, 'user_id' => $user['id']]);
+            return;
+        }
+        if ($guestIndex !== null && isset($_SESSION['randomfood']['guestHistory'][$guestIndex])) {
+            array_splice($_SESSION['randomfood']['guestHistory'], $guestIndex, 1);
+        }
+    }
+
+    public function clearHistory(): void
+    {
+        $user = $this->currentUser();
+        if ($user) {
+            $statement = $this->db->prepare('DELETE FROM random_history WHERE user_id = :user_id');
+            $statement->execute(['user_id' => $user['id']]);
+            return;
+        }
+        $_SESSION['randomfood']['guestHistory'] = [];
+    }
+
+    public function changePassword(string $currentPassword, string $newPassword, string $confirmPassword): void
+    {
+        $user = $this->currentUser();
+        if (!$user) {
+            throw new RuntimeException('Hãy đăng nhập để đổi mật khẩu.');
+        }
+        if ($newPassword !== $confirmPassword) {
+            throw new RuntimeException('Mật khẩu mới và xác nhận mật khẩu không khớp.');
+        }
+        if (strlen($newPassword) < 6) {
+            throw new RuntimeException('Mật khẩu mới cần có ít nhất 6 ký tự.');
+        }
+
+        $statement = $this->db->prepare('SELECT password_hash FROM users WHERE id = :id');
+        $statement->execute(['id' => $user['id']]);
+        $hash = (string)$statement->fetchColumn();
+        if ($hash === '' || !password_verify($currentPassword, $hash)) {
+            throw new RuntimeException('Mật khẩu hiện tại không chính xác.');
+        }
+
+        $update = $this->db->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
+        $update->execute([
+            'hash' => password_hash($newPassword, PASSWORD_DEFAULT),
+            'id' => $user['id'],
+        ]);
+    }
+
+    public function userStats(string $userId): array
+    {
+        $favStmt = $this->db->prepare('SELECT COUNT(*) FROM favorites WHERE user_id = :id');
+        $favStmt->execute(['id' => $userId]);
+
+        $hisStmt = $this->db->prepare('SELECT COUNT(*) FROM random_history WHERE user_id = :id');
+        $hisStmt->execute(['id' => $userId]);
+
+        $revStmt = $this->db->prepare('SELECT COUNT(*) FROM reviews WHERE user_id = :id');
+        $revStmt->execute(['id' => $userId]);
+
+        return [
+            'favorites' => (int)$favStmt->fetchColumn(),
+            'history' => (int)$hisStmt->fetchColumn(),
+            'reviews' => (int)$revStmt->fetchColumn(),
+        ];
+    }
+
+    public function approvedReviewsForMeal(string $mealId): array
+    {
+        $statement = $this->db->prepare(
+            "SELECT id, user_id AS userId, reviewer_name AS name, rating, review_text AS `text`, created_at AS `date`
+             FROM reviews
+             WHERE meal_id = :meal_id AND status = 'approved'
+             ORDER BY created_at DESC, id DESC"
+        );
+        $statement->execute(['meal_id' => $mealId]);
+        return $statement->fetchAll();
+    }
+
+    private function recordHistory(string $mealId): void
+    {
+        $user = $this->currentUser();
+        if ($user) {
+            $statement = $this->db->prepare('INSERT INTO random_history (user_id, meal_id) VALUES (:user_id, :meal_id)');
+            $statement->execute(['user_id' => $user['id'], 'meal_id' => $mealId]);
+        } else {
+            array_unshift($_SESSION['randomfood']['guestHistory'], ['mealId' => $mealId, 'date' => date(DATE_ATOM)]);
+            $_SESSION['randomfood']['guestHistory'] = array_slice($_SESSION['randomfood']['guestHistory'], 0, 30);
+        }
+    }
+
+    private function syncGuestDataToUser(string $userId): void
+    {
+        $guestFavorites = $_SESSION['randomfood']['guestFavorites'] ?? [];
+        if (is_array($guestFavorites) && $guestFavorites !== []) {
+            $stmt = $this->db->prepare('INSERT IGNORE INTO favorites (user_id, meal_id) VALUES (:user_id, :meal_id)');
+            foreach ($guestFavorites as $mealId) {
+                if (is_string($mealId) && $this->meal($mealId)) {
+                    $stmt->execute(['user_id' => $userId, 'meal_id' => $mealId]);
+                }
+            }
+            $_SESSION['randomfood']['guestFavorites'] = [];
+        }
+
+        $guestHistory = $_SESSION['randomfood']['guestHistory'] ?? [];
+        if (is_array($guestHistory) && $guestHistory !== []) {
+            $stmt = $this->db->prepare('INSERT INTO random_history (user_id, meal_id) VALUES (:user_id, :meal_id)');
+            foreach (array_reverse($guestHistory) as $entry) {
+                $mealId = $entry['mealId'] ?? '';
+                if (is_string($mealId) && $this->meal($mealId)) {
+                    $stmt->execute(['user_id' => $userId, 'meal_id' => $mealId]);
+                }
+            }
+            $_SESSION['randomfood']['guestHistory'] = [];
+        }
+    }
+
     private function currentUser(): ?array
     {
         $id = $_SESSION['randomfood']['userId'] ?? null;
@@ -397,6 +549,7 @@ final class FoodModel
     {
         session_regenerate_id(true);
         $_SESSION['randomfood']['userId'] = $id;
+        $this->syncGuestDataToUser($id);
     }
 
     private function users(): array
@@ -435,7 +588,7 @@ final class FoodModel
     private function historyForUser(string $userId): array
     {
         $statement = $this->db->prepare(
-            'SELECT meal_id AS mealId, created_at AS `date` FROM random_history
+            'SELECT id, meal_id AS mealId, created_at AS `date` FROM random_history
              WHERE user_id = :user_id ORDER BY created_at DESC, id DESC LIMIT 30'
         );
         $statement->execute(['user_id' => $userId]);

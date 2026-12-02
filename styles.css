@@ -1844,3 +1844,98 @@ td strong {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* User features enhancements */
+.user-toolbar {
+  margin-top: 14px;
+}
+
+.user-stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.user-stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff7f1;
+  border: 1px solid #f0dfd1;
+  text-decoration: none;
+  color: inherit;
+}
+
+.user-stat-box strong {
+  font-size: 22px;
+  color: #e85d04;
+}
+
+.user-stat-box span {
+  font-size: 13px;
+  color: #6b5e55;
+}
+
+.profile-divider {
+  border: 0;
+  border-top: 1px solid #efe4da;
+  margin: 22px 0;
+}
+
+.history-item-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  text-decoration: none;
+  color: inherit;
+}
+
+.history-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.meal-reviews-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.meal-review-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meal-review-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.meal-review-stars {
+  color: #f48c06;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+@media (max-width: 640px) {
+  .user-stats-row {
+    grid-template-columns: 1fr;
+  }
+  .history-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .history-item-actions {
+    justify-content: flex-end;
+  }
+}

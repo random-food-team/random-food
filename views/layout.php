@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+$GLOBALS['rf_current_page'] = $page;
 $state = $this->model->state();
 $isAdminUser = ($state['user']['role'] ?? null) === 'admin';
 $isAdmin = in_array($page, ['admin', 'meals', 'categories', 'users', 'reviews'], true);

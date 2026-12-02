@@ -31,6 +31,10 @@ final class AppController
             $this->redirect($page, $params);
         }
 
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($page, ['login', 'register'], true) && $this->model->state()['user']) {
+            $this->redirect('profile');
+        }
+
         if (in_array($page, ['admin', 'meals', 'categories', 'users', 'reviews'], true) && !$this->model->isAdmin()) {
             $_SESSION['randomfood_flash'] = 'Vui lòng đăng nhập bằng tài khoản quản trị.';
             $this->redirect('login');
@@ -53,6 +57,8 @@ final class AppController
         $meals = $this->model->meals();
         $visibleMeals = $this->model->visibleMeals($query, $category, $selectedRegion);
         $currentMeal = $page === 'detail' ? $this->model->meal((string)($_GET['id'] ?? '')) : null;
+        $approvedReviews = ($page === 'detail' && $currentMeal) ? $this->model->approvedReviewsForMeal($currentMeal['id']) : [];
+        $userStats = ($page === 'profile' && $state['user']) ? $this->model->userStats($state['user']['id']) : ['favorites' => count($state['favorites']), 'history' => count($state['history']), 'reviews' => 0];
         if ($page === 'detail' && !$currentMeal) {
             http_response_code(404);
         }
@@ -133,7 +139,8 @@ final class AppController
                     $this->model->register(
                         (string)($_POST['name'] ?? ''),
                         (string)($_POST['email'] ?? ''),
-                        (string)($_POST['password'] ?? '')
+                        (string)($_POST['password'] ?? ''),
+                        (string)($_POST['password_confirm'] ?? '')
                     );
                     $_SESSION['randomfood_flash'] = 'Tạo tài khoản thành công.';
                     $this->redirect('profile');
@@ -144,6 +151,35 @@ final class AppController
                 case 'update-profile':
                     $this->model->updateUser((string)($_POST['name'] ?? ''));
                     $_SESSION['randomfood_flash'] = 'Đã cập nhật hồ sơ.';
+                    break;
+                case 'change-password':
+                    $this->model->changePassword(
+                        (string)($_POST['current_password'] ?? ''),
+                        (string)($_POST['new_password'] ?? ''),
+                        (string)($_POST['confirm_password'] ?? '')
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã đổi mật khẩu thành công.';
+                    break;
+                case 'pick-random-favorite':
+                    $meal = $this->model->pickRandomFromFavorites();
+                    if (!$meal) {
+                        throw new RuntimeException('Bạn chưa có món yêu thích nào để random.');
+                    }
+                    $this->redirect('random', ['id' => $meal['id']]);
+                case 'clear-favorites':
+                    $this->model->clearFavorites();
+                    $_SESSION['randomfood_flash'] = 'Đã xóa toàn bộ danh sách yêu thích.';
+                    break;
+                case 'delete-history-item':
+                    $this->model->removeHistoryItem(
+                        (int)($_POST['history_id'] ?? 0),
+                        isset($_POST['guest_index']) ? (int)$_POST['guest_index'] : null
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã xóa mục lịch sử.';
+                    break;
+                case 'clear-history':
+                    $this->model->clearHistory();
+                    $_SESSION['randomfood_flash'] = 'Đã xóa toàn bộ lịch sử random.';
                     break;
                 case 'add-meal':
                     $this->model->addMeal((string)($_POST['name'] ?? ''), (string)($_POST['category'] ?? ''));
