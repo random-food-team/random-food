@@ -34,7 +34,31 @@ function h(mixed $value): string
 
 function route_url(string $page, array $params = []): string
 {
-    return 'index.php?' . http_build_query(['page' => $page] + $params, '', '&', PHP_QUERY_RFC3986);
+    $scriptName = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+    $basePath = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+    $target = ($basePath === '' ? '' : $basePath) . ($page === 'home' ? '/' : '/' . rawurlencode($page));
+
+    $query = http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+    return $target . ($query === '' ? '' : '?' . $query);
+}
+
+function absolute_url(string $path): string
+{
+    if (preg_match('/^https?:\/\//i', $path)) {
+        return $path;
+    }
+
+    $host = (string)($_SERVER['HTTP_HOST'] ?? 'randomfood.freepage.cc');
+    $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $path = '/' . ltrim($path, '/');
+    return $protocol . '://' . $host . $path;
+}
+
+function json_ld(array $data): string
+{
+    return '<script type="application/ld+json">'
+        . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)
+        . '</script>';
 }
 
 function page_title(string $page): string
@@ -78,7 +102,7 @@ function render_meal_card(array $meal, array $state): string
         . '<span class="meal-card-info"><span class="meal-category">' . h(category_name($meal, $state['categories'])) . ' · ' . h($meal['location']) . '</span>'
         . '<strong>' . h($meal['name']) . '</strong><span class="meal-card-meta"><span>★ ' . (!empty($meal['rating']) ? number_format((float)$meal['rating'], 1) : 'Mới')
         . '</span><span>' . h($meal['price']) . '</span></span></span></a>'
-        . post_form_open('toggle-favorite', (string)($_GET['page'] ?? 'home'), 'favorite-form')
+        . post_form_open('toggle-favorite', (string)($GLOBALS['rf_current_page'] ?? $_GET['page'] ?? 'home'), 'favorite-form')
         . '<input type="hidden" name="id" value="' . h($meal['id']) . '"><button class="favorite-button ' . ($favorite ? 'is-favorite' : '') . '" type="submit" aria-label="' . ($favorite ? 'Bỏ yêu thích' : 'Thêm vào yêu thích') . '" aria-pressed="' . ($favorite ? 'true' : 'false') . '">' . ($favorite ? '♥' : '♡') . '</button></form></article>';
     return $html;
 }

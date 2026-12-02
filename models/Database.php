@@ -6,7 +6,7 @@ final class Database
     public static function connect(): PDO
     {
         if (!extension_loaded('pdo_mysql')) {
-            throw new RuntimeException('PHP chưa bật extension pdo_mysql. Hãy bật extension này rồi thử lại.');
+            throw new RuntimeException('Hãy bật extension pdo_mysql rồi thử lại.');
         }
 
         $configPath = __DIR__ . '/database.local.php';

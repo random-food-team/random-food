@@ -19,9 +19,20 @@ final class AppController
 
     public function run(): void
     {
-        $page = (string)($_GET['page'] ?? 'home');
+        $page = $this->pageFromRequest();
         if (!in_array($page, $this->pages, true)) {
             $page = 'home';
+        }
+
+        $requestPath = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['page']) && basename($requestPath) === 'index.php') {
+            $params = $_GET;
+            unset($params['page']);
+            $this->redirect($page, $params);
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($page, ['login', 'register'], true) && $this->model->state()['user']) {
+            $this->redirect('profile');
         }
 
         if (in_array($page, ['admin', 'meals', 'categories', 'users', 'reviews'], true) && !$this->model->isAdmin()) {
@@ -46,6 +57,8 @@ final class AppController
         $meals = $this->model->meals();
         $visibleMeals = $this->model->visibleMeals($query, $category, $selectedRegion);
         $currentMeal = $page === 'detail' ? $this->model->meal((string)($_GET['id'] ?? '')) : null;
+        $approvedReviews = ($page === 'detail' && $currentMeal) ? $this->model->approvedReviewsForMeal($currentMeal['id']) : [];
+        $userStats = ($page === 'profile' && $state['user']) ? $this->model->userStats($state['user']['id']) : ['favorites' => count($state['favorites']), 'history' => count($state['history']), 'reviews' => 0];
         if ($page === 'detail' && !$currentMeal) {
             http_response_code(404);
         }
@@ -54,6 +67,29 @@ final class AppController
         unset($_SESSION['randomfood_flash']);
         $pageTitle = page_title($page);
         require __DIR__ . '/../views/layout.php';
+    }
+
+    private function pageFromRequest(): string
+    {
+        $requestedPage = (string)($_GET['page'] ?? '');
+        if ($requestedPage !== '') {
+            return $requestedPage;
+        }
+
+        $requestUri = (string)($_SERVER['REQUEST_URI'] ?? '/');
+        $path = rawurldecode((string)parse_url($requestUri, PHP_URL_PATH));
+        $scriptName = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+        $basePath = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+        if ($basePath !== '' && str_starts_with($path, $basePath . '/')) {
+            $path = substr($path, strlen($basePath));
+        }
+
+        $path = trim($path, '/');
+        if ($path === '' || $path === 'index.php') {
+            return 'home';
+        }
+
+        return explode('/', $path, 2)[0];
     }
 
     private function handlePost(string $page): never
@@ -98,12 +134,13 @@ final class AppController
                         (string)($_POST['password'] ?? '')
                     );
                     $_SESSION['randomfood_flash'] = 'Đăng nhập thành công.';
-                    $this->redirect('profile');
+                    $this->redirect($this->model->isAdmin() ? 'admin' : 'profile');
                 case 'register':
                     $this->model->register(
                         (string)($_POST['name'] ?? ''),
                         (string)($_POST['email'] ?? ''),
-                        (string)($_POST['password'] ?? '')
+                        (string)($_POST['password'] ?? ''),
+                        (string)($_POST['password_confirm'] ?? '')
                     );
                     $_SESSION['randomfood_flash'] = 'Tạo tài khoản thành công.';
                     $this->redirect('profile');
@@ -114,6 +151,35 @@ final class AppController
                 case 'update-profile':
                     $this->model->updateUser((string)($_POST['name'] ?? ''));
                     $_SESSION['randomfood_flash'] = 'Đã cập nhật hồ sơ.';
+                    break;
+                case 'change-password':
+                    $this->model->changePassword(
+                        (string)($_POST['current_password'] ?? ''),
+                        (string)($_POST['new_password'] ?? ''),
+                        (string)($_POST['confirm_password'] ?? '')
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã đổi mật khẩu thành công.';
+                    break;
+                case 'pick-random-favorite':
+                    $meal = $this->model->pickRandomFromFavorites();
+                    if (!$meal) {
+                        throw new RuntimeException('Bạn chưa có món yêu thích nào để random.');
+                    }
+                    $this->redirect('random', ['id' => $meal['id']]);
+                case 'clear-favorites':
+                    $this->model->clearFavorites();
+                    $_SESSION['randomfood_flash'] = 'Đã xóa toàn bộ danh sách yêu thích.';
+                    break;
+                case 'delete-history-item':
+                    $this->model->removeHistoryItem(
+                        (int)($_POST['history_id'] ?? 0),
+                        isset($_POST['guest_index']) ? (int)$_POST['guest_index'] : null
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã xóa mục lịch sử.';
+                    break;
+                case 'clear-history':
+                    $this->model->clearHistory();
+                    $_SESSION['randomfood_flash'] = 'Đã xóa toàn bộ lịch sử random.';
                     break;
                 case 'add-meal':
                     $this->model->addMeal((string)($_POST['name'] ?? ''), (string)($_POST['category'] ?? ''));
