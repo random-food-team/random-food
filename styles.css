@@ -1939,3 +1939,61 @@ td strong {
     justify-content: flex-end;
   }
 }
+
+
+/* Random filters, my reviews, and meal suggestions */
+.random-filter-form {
+  width: 100%;
+  margin-top: 14px;
+}
+
+.random-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.meal-review-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.user-reviews-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.user-review-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff9f4;
+  border: 1px solid #f0dfd1;
+}
+
+.user-review-row p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #5b4f47;
+}
+
+.suggest-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .random-filters,
+  .suggest-grid {
+    grid-template-columns: 1fr;
+  }
+}

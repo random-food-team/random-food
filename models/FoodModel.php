@@ -92,24 +92,25 @@ final class FoodModel
         return $meal ?: null;
     }
 
-    public function visibleMeals(string $query = '', string $category = 'all', ?string $region = null): array
+    public function visibleMeals(string $query = '', string $category = 'all', ?string $region = null, string $priceRange = 'all'): array
     {
         $settings = $this->settings();
         $selectedRegion = $region ?? $settings['region'];
         $query = trim($query);
 
-        return array_values(array_filter($this->meals(), static function (array $meal) use ($query, $category, $settings, $selectedRegion): bool {
+        return array_values(array_filter($this->meals(), function (array $meal) use ($query, $category, $settings, $selectedRegion, $priceRange): bool {
             $matchesQuery = $query === '' || rf_contains($meal['name'], $query);
             $matchesCategory = $category === 'all' || $meal['category'] === $category;
             $matchesRegion = $selectedRegion === 'Tất cả' || $meal['location'] === $selectedRegion;
             $matchesDiet = !$settings['vegetarianOnly'] || $meal['category'] === 'vegetarian';
-            return $matchesQuery && $matchesCategory && $matchesRegion && $matchesDiet;
+            $matchesPrice = $this->matchesPriceRange((string)($meal['price'] ?? ''), $priceRange);
+            return $matchesQuery && $matchesCategory && $matchesRegion && $matchesDiet && $matchesPrice;
         }));
     }
 
-    public function pickRandomMeal(string $query = '', string $category = 'all', ?string $region = null): ?array
+    public function pickRandomMeal(string $query = '', string $category = 'all', ?string $region = null, string $priceRange = 'all'): ?array
     {
-        $meals = $this->visibleMeals($query, $category, $region);
+        $meals = $this->visibleMeals($query, $category, $region, $priceRange);
         if ($meals === []) {
             return null;
         }
@@ -341,7 +342,7 @@ final class FoodModel
         ]);
     }
 
-    public function addReview(string $mealId, int $rating, string $text): void
+public function addReview(string $mealId, int $rating, string $text): void
     {
         if (!$this->meal($mealId)) {
             throw new RuntimeException('Không tìm thấy món ăn để đánh giá.');
@@ -354,7 +355,7 @@ final class FoodModel
         $user = $this->currentUser();
         $statement = $this->db->prepare(
             "INSERT INTO reviews (id, user_id, meal_id, reviewer_name, rating, review_text, status)
-             VALUES (:id, :user_id, :meal_id, :reviewer_name, :rating, :review_text, 'pending')"
+             VALUES (:id, :user_id, :meal_id, :reviewer_name, :rating, :review_text, 'approved')"
         );
         $statement->execute([
             'id' => 'review-' . bin2hex(random_bytes(6)),
@@ -363,6 +364,18 @@ final class FoodModel
             'reviewer_name' => $user['name'] ?? 'Khách',
             'rating' => $rating,
             'review_text' => $text,
+        ]);
+
+        // Cập nhật luôn điểm trung bình và tổng số lượt đánh giá của món ăn
+        $updateMeal = $this->db->prepare(
+            'UPDATE meals
+             SET rating = ROUND(((rating * review_count) + :rating) / (review_count + 1), 1),
+                 review_count = review_count + 1
+             WHERE id = :meal_id'
+        );
+        $updateMeal->execute([
+            'rating' => $rating,
+            'meal_id' => $mealId,
         ]);
     }
 
@@ -527,6 +540,193 @@ final class FoodModel
             }
             $_SESSION['randomfood']['guestHistory'] = [];
         }
+    }
+
+
+    private function matchesPriceRange(string $priceText, string $priceRange): bool
+    {
+        if ($priceRange === 'all' || $priceRange === '') {
+            return true;
+        }
+        preg_match_all('/\d+(?:[.,]\d+)?/', $priceText, $matches);
+        if (empty($matches[0])) {
+            return true;
+        }
+        $numbers = array_map(static function (string $num): int {
+            $clean = (int)str_replace(['.', ','], '', $num);
+            return $clean < 1000 ? $clean * 1000 : $clean;
+        }, $matches[0]);
+        $minPrice = min($numbers);
+        $maxPrice = max($numbers);
+
+        return match ($priceRange) {
+            'under_35' => $minPrice < 35000,
+            '35_55' => $minPrice <= 55000 && $maxPrice >= 35000,
+            'over_55' => $maxPrice > 55000,
+            default => true,
+        };
+    }
+
+    public function reviewsForUser(string $userId): array
+    {
+        $statement = $this->db->prepare(
+            'SELECT r.id, r.meal_id AS mealId, m.name AS mealName, m.emoji AS mealEmoji,
+                    r.rating, r.review_text AS `text`, r.status, r.created_at AS `date`
+             FROM reviews r
+             JOIN meals m ON m.id = r.meal_id
+             WHERE r.user_id = :user_id
+             ORDER BY r.created_at DESC, r.id DESC'
+        );
+        $statement->execute(['user_id' => $userId]);
+        $rows = $statement->fetchAll();
+        foreach ($rows as &$row) {
+            $row['status'] = $row['status'] === 'pending' ? 'Chờ duyệt' : 'Đã duyệt';
+            $row['rating'] = (int)$row['rating'];
+        }
+        unset($row);
+        return $rows;
+    }
+
+    public function deleteOwnReview(string $reviewId): void
+    {
+        $user = $this->currentUser();
+        if (!$user) {
+            throw new RuntimeException('Hãy đăng nhập để xóa đánh giá của bạn.');
+        }
+        $statement = $this->db->prepare('DELETE FROM reviews WHERE id = :id AND user_id = :user_id');
+        $statement->execute(['id' => $reviewId, 'user_id' => $user['id']]);
+        if ($statement->rowCount() === 0) {
+            throw new RuntimeException('Không tìm thấy đánh giá của bạn để xóa.');
+        }
+    }
+
+    private function ensureSuggestionsTable(): void
+    {
+        $this->db->exec(
+            "CREATE TABLE IF NOT EXISTS meal_suggestions (
+                id VARCHAR(64) NOT NULL PRIMARY KEY,
+                user_id VARCHAR(64) DEFAULT NULL,
+                user_name VARCHAR(120) NOT NULL,
+                name VARCHAR(180) NOT NULL,
+                category_id VARCHAR(64) NOT NULL,
+                location VARCHAR(60) NOT NULL DEFAULT 'Tất cả',
+                price VARCHAR(60) NOT NULL DEFAULT '35.000–55.000đ',
+                prep_time VARCHAR(40) NOT NULL DEFAULT '20 phút',
+                description TEXT NOT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'pending',
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+    }
+
+    public function suggestMeal(string $name, string $category, string $location, string $price, string $prepTime, string $description): void
+    {
+        $user = $this->currentUser();
+        if (!$user) {
+            throw new RuntimeException('Hãy đăng nhập để đề xuất món ăn mới.');
+        }
+        $name = trim($name);
+        $description = trim($description);
+        if ($name === '') {
+            throw new RuntimeException('Hãy nhập tên món ăn bạn muốn đề xuất.');
+        }
+        $categoryInfo = $this->category($category);
+        if (!$categoryInfo) {
+            throw new RuntimeException('Danh mục món ăn không hợp lệ.');
+        }
+        if (!in_array($location, ['Tất cả', 'Miền Bắc', 'Miền Trung', 'Miền Nam'], true)) {
+            $location = 'Tất cả';
+        }
+
+        $dup = $this->db->prepare('SELECT 1 FROM meals WHERE name = :name');
+        $dup->execute(['name' => $name]);
+        if ($dup->fetchColumn()) {
+            throw new RuntimeException('Món ăn này đã có trong thực đơn rồi.');
+        }
+
+        $this->ensureSuggestionsTable();
+        $stmt = $this->db->prepare(
+            "INSERT INTO meal_suggestions (id, user_id, user_name, name, category_id, location, price, prep_time, description, status)
+             VALUES (:id, :user_id, :user_name, :name, :category_id, :location, :price, :prep_time, :description, 'pending')"
+        );
+        $stmt->execute([
+            'id' => 'suggest-' . bin2hex(random_bytes(6)),
+            'user_id' => $user['id'],
+            'user_name' => $user['name'],
+            'name' => $name,
+            'category_id' => $category,
+            'location' => $location,
+            'price' => trim($price) !== '' ? trim($price) : '35.000–55.000đ',
+            'prep_time' => trim($prepTime) !== '' ? trim($prepTime) : '20 phút',
+            'description' => $description !== '' ? $description : 'Món ' . rf_lower($categoryInfo['name']) . ' do thành viên đề xuất.',
+        ]);
+    }
+
+    public function suggestionsForUser(string $userId): array
+    {
+        $this->ensureSuggestionsTable();
+        $stmt = $this->db->prepare(
+            'SELECT s.id, s.name, s.location, s.price, s.status, s.created_at AS `date`, c.name AS categoryName, c.emoji
+             FROM meal_suggestions s
+             LEFT JOIN categories c ON c.id = s.category_id
+             WHERE s.user_id = :user_id
+             ORDER BY s.created_at DESC'
+        );
+        $stmt->execute(['user_id' => $userId]);
+        return $stmt->fetchAll();
+    }
+
+    public function pendingSuggestions(): array
+    {
+        $this->ensureSuggestionsTable();
+        $stmt = $this->db->query(
+            "SELECT s.*, c.name AS categoryName, c.emoji
+             FROM meal_suggestions s
+             LEFT JOIN categories c ON c.id = s.category_id
+             WHERE s.status = 'pending'
+             ORDER BY s.created_at DESC"
+        );
+        return $stmt->fetchAll();
+    }
+
+    public function approveSuggestion(string $id): void
+    {
+        $this->ensureSuggestionsTable();
+        $stmt = $this->db->prepare("SELECT * FROM meal_suggestions WHERE id = :id AND status = 'pending'");
+        $stmt->execute(['id' => $id]);
+        $item = $stmt->fetch();
+        if (!$item) {
+            throw new RuntimeException('Không tìm thấy đề xuất cần duyệt.');
+        }
+
+        $categoryInfo = $this->category($item['category_id']);
+        $emoji = $categoryInfo['emoji'] ?? '🍽️';
+
+        $insert = $this->db->prepare(
+            'INSERT INTO meals (id, category_id, name, emoji, price, location, prep_time, description, image)
+             VALUES (:id, :category_id, :name, :emoji, :price, :location, :prep_time, :description, :image)'
+        );
+        $insert->execute([
+            'id' => 'custom-' . bin2hex(random_bytes(6)),
+            'category_id' => $item['category_id'],
+            'name' => $item['name'],
+            'emoji' => $emoji,
+            'price' => $item['price'],
+            'location' => $item['location'],
+            'prep_time' => $item['prep_time'],
+            'description' => $item['description'],
+            'image' => '',
+        ]);
+
+        $upd = $this->db->prepare("UPDATE meal_suggestions SET status = 'approved' WHERE id = :id");
+        $upd->execute(['id' => $id]);
+    }
+
+    public function rejectSuggestion(string $id): void
+    {
+        $this->ensureSuggestionsTable();
+        $upd = $this->db->prepare("UPDATE meal_suggestions SET status = 'rejected' WHERE id = :id");
+        $upd->execute(['id' => $id]);
     }
 
     private function currentUser(): ?array

@@ -171,5 +171,28 @@ $structuredData = [$breadcrumbItems];
   <p>Mỗi bữa ăn, một khám phá mới. <span>♡</span></p>
   <div><a href="<?= h(route_url('settings')) ?>">Cài đặt</a><?php if ($isAdminUser): ?><a href="<?= h(route_url('admin')) ?>">Quản trị</a><?php endif; ?></div>
 </footer>
+<script>
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('.share-copy-btn');
+  if (!btn) return;
+  var url = btn.getAttribute('data-share-url') || window.location.href;
+  var done = function () {
+    var old = btn.textContent;
+    btn.textContent = '✓ Đã sao chép link';
+    setTimeout(function () { btn.textContent = old; }, 2000);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(done);
+  } else {
+    var input = document.createElement('input');
+    input.value = url;
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand('copy');
+    document.body.removeChild(input);
+    done();
+  }
+});
+</script>
 </body>
 </html>

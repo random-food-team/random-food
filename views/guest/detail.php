@@ -12,6 +12,7 @@
         <?= post_form_open('toggle-favorite', 'detail') ?><input type="hidden" name="id" value="<?= h($currentMeal['id']) ?>"><button class="button button-primary" type="submit"><?= in_array($currentMeal['id'], $state['favorites'], true) ? '♥ Đã yêu thích' : '♡ Thêm yêu thích' ?></button></form>
         <a class="button button-light" href="#review-form">☆ Viết đánh giá</a>
         <?= post_form_open('pick-random', 'random') ?><button class="button button-light" type="submit">⤨ Random món khác</button></form>
+        <button class="button button-light share-copy-btn" type="button" data-share-url="<?= h(absolute_url(route_url('detail', ['id' => $currentMeal['id']]))) ?>">📋 Chia sẻ</button>
       </div>
       <form class="review-form" id="review-form" method="post" action="<?= h(route_url('detail', ['id' => $currentMeal['id']])) ?>">
         <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>"><input type="hidden" name="action" value="add-review"><input type="hidden" name="return_page" value="detail"><input type="hidden" name="id" value="<?= h($currentMeal['id']) ?>">
@@ -31,7 +32,16 @@
               <span class="meal-review-stars"><?= str_repeat('★', (int)$review['rating']) . str_repeat('☆', max(0, 5 - (int)$review['rating'])) ?></span>
             </div>
             <p><?= h($review['text']) ?></p>
-            <small><?= h(date('d/m/Y H:i', strtotime($review['date']))) ?></small>
+            <div class="meal-review-foot">
+              <small><?= h(date('d/m/Y H:i', strtotime($review['date']))) ?></small>
+              <?php if ($state['user'] && ($review['userId'] ?? '') === $state['user']['id']): ?>
+                <?= post_form_open('delete-own-review', 'detail') ?>
+                  <input type="hidden" name="id" value="<?= h($currentMeal['id']) ?>">
+                  <input type="hidden" name="review_id" value="<?= h($review['id']) ?>">
+                  <button class="text-button" type="submit">Xóa</button>
+                </form>
+              <?php endif; ?>
+            </div>
           </article>
         <?php endforeach; ?>
       </div>
