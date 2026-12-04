@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../models/FoodModel.php';
+require_once __DIR__ . '/../models/OAuthProvider.php';
 require_once __DIR__ . '/../views/shared.php';
 
 final class AppController
@@ -10,6 +11,7 @@ final class AppController
     private array $pages = [
         'home', 'explore', 'random', 'detail', 'login', 'register', 'profile',
         'favorites', 'history', 'admin', 'meals', 'categories', 'users', 'reviews', 'settings',
+        'oauth-google', 'oauth-google-callback', 'oauth-facebook', 'oauth-facebook-callback',
     ];
 
     public function __construct()
@@ -29,6 +31,10 @@ final class AppController
             $params = $_GET;
             unset($params['page']);
             $this->redirect($page, $params);
+        }
+
+        if (in_array($page, ['oauth-google', 'oauth-google-callback', 'oauth-facebook', 'oauth-facebook-callback'], true)) {
+            $this->handleOAuthRoute($page);
         }
 
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($page, ['login', 'register'], true) && $this->model->state()['user']) {
@@ -338,8 +344,7 @@ final class AppController
         $this->redirect($redirectPage, $params);
     }
 
-
-    private function handleImageUpload(string $fieldName): string
+private function handleImageUpload(string $fieldName): string
     {
         if (empty($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
             return '';
@@ -372,6 +377,51 @@ final class AppController
         }
 
         return 'assets/uploads/' . $filename;
+    }
+
+    private function handleOAuthRoute(string $page): never
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+            $_SESSION['randomfood_flash'] = 'Yêu cầu đăng nhập không hợp lệ. Vui lòng thử lại.';
+            $this->redirect('login');
+        }
+
+        $provider = strpos($page, 'google') !== false ? 'google' : 'facebook';
+        if ($page === 'oauth-' . $provider) {
+            try {
+                RandomFoodOAuthProvider::start($provider);
+            } catch (RuntimeException $error) {
+                $_SESSION['randomfood_flash'] = $error->getMessage();
+                $this->redirect('login');
+            }
+        }
+
+        if (isset($_GET['error'])) {
+            $_SESSION['randomfood_flash'] = 'Bạn đã hủy đăng nhập bằng ' . ($provider === 'google' ? 'Google.' : 'Facebook.');
+            $this->redirect('login');
+        }
+
+        try {
+            $code = (string)($_GET['code'] ?? '');
+            if ($code === '') {
+                throw new RuntimeException('Không nhận được mã xác thực. Vui lòng thử đăng nhập lại.');
+            }
+            $identity = RandomFoodOAuthProvider::identityFromCallback(
+                $provider,
+                $code,
+                (string)($_GET['state'] ?? '')
+            );
+            $this->model->loginWithOAuth($identity['name'], $identity['email']);
+            $_SESSION['randomfood_flash'] = 'Đăng nhập thành công bằng ' . ($provider === 'google' ? 'Google.' : 'Facebook.');
+            $this->redirect($this->model->isAdmin() ? 'admin' : 'profile');
+        } catch (PDOException $error) {
+            error_log($error->getMessage());
+            $_SESSION['randomfood_flash'] = 'Không thể tạo hoặc truy cập tài khoản. Vui lòng thử lại.';
+            $this->redirect('login');
+        } catch (RuntimeException $error) {
+            $_SESSION['randomfood_flash'] = $error->getMessage();
+            $this->redirect('login');
+        }
     }
 
     private function redirect(string $page, array $params = []): never

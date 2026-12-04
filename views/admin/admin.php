@@ -7,4 +7,10 @@ $hiddenReviews = count(array_filter($state['reviews'], static fn(array $review):
   <article class="stat-card"><span>Đánh giá</span><strong><?= count($state['reviews']) ?></strong><small><?= $hiddenReviews ?> đang ẩn</small></article>
   <article class="stat-card"><span>Lượt yêu thích</span><strong><?= count($state['favorites']) ?></strong><small>Tài khoản hiện tại</small></article>
 </div>
-<section class="panel admin-panel"><div class="section-title"><div><span class="section-kicker">HOẠT ĐỘNG GẦN ĐÂY</span><h2>Đánh giá mới</h2></div><a href="<?= h(route_url('reviews')) ?>">Quản lý đánh giá →</a></div><?= render_review_table(array_slice($state['reviews'], 0, 3), $meals, false) ?></section>
+<section class="panel admin-panel">
+  <div class="section-title">
+    <div><span class="section-kicker">HOẠT ĐỘNG GẦN ĐÂY</span>
+      <h2>Đánh giá mới</h2>
+    </div><a href="<?= h(route_url('reviews')) ?>">Quản lý đánh giá →</a>
+  </div><?= render_review_table(array_slice($state['reviews'], 0, 3), $meals, false) ?>
+</section>

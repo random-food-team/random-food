@@ -73,23 +73,45 @@
 </section>
 
 <section class="panel admin-panel">
-  <div class="section-title"><div><span class="section-kicker">DANH SÁCH MÓN</span><h2><?= count($meals) ?> món ăn</h2></div><input id="admin-meal-search" type="search" placeholder="Tìm nhanh món ăn..." style="padding:8px 12px;border-radius:10px;border:1px solid #e6d7ca;min-width:220px;"></div>
-  <div class="table-wrap"><table id="admin-meals-table"><thead><tr><th>Món ăn</th><th>Danh mục</th><th>Vùng miền</th><th>Đánh giá</th><th>Giá</th><th>Thao tác</th></tr></thead><tbody>
-    <?php foreach ($meals as $meal): ?><tr>
-      <td>
-        <span class="table-food">
-          <?php if (!empty($meal['image'])): ?><img src="<?= h($meal['image']) ?>" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:8px;"><?php else: ?><?= h($meal['emoji']) ?><?php endif; ?>
-          <strong><?= h($meal['name']) ?></strong>
-        </span>
-      </td>
-      <td><?= h(category_name($meal, $state['categories'])) ?></td>
-      <td><?= h($meal['location']) ?></td>
-      <td>★ <?= !empty($meal['rating']) ? number_format((float)$meal['rating'], 1) : 'Mới' ?></td>
-      <td><?= h($meal['price']) ?></td>
-      <td style="display:flex;gap:8px;align-items:center;">
-        <a class="table-action" href="<?= h(route_url('meals', ['edit' => $meal['id']])) ?>">Sửa</a>
-        <?= post_form_open('delete-meal', 'meals') ?><input type="hidden" name="id" value="<?= h($meal['id']) ?>"><button class="table-action danger" type="submit">Xóa</button></form>
-      </td>
-    </tr><?php endforeach; ?>
-  </tbody></table></div>
+<div class="section-title">
+    <div>
+      <span class="section-kicker">DANH SÁCH MÓN</span>
+      <h2><?= count($meals) ?> món ăn</h2>
+    </div>
+    <input id="admin-meal-search" type="search" placeholder="Tìm nhanh món ăn..." style="padding:8px 12px;border-radius:10px;border:1px solid #e6d7ca;min-width:220px;">
+  </div>
+  <div class="table-wrap">
+    <table id="admin-meals-table">
+      <thead>
+        <tr>
+          <th>Món ăn</th>
+          <th>Danh mục</th>
+          <th>Vùng miền</th>
+          <th>Đánh giá</th>
+          <th>Giá</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($meals as $meal): ?>
+          <tr>
+            <td>
+              <span class="table-food">
+                <?php if (!empty($meal['image'])): ?><img src="<?= h($meal['image']) ?>" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:8px;"><?php else: ?><?= h($meal['emoji']) ?><?php endif; ?>
+                <strong><?= h($meal['name']) ?></strong>
+              </span>
+            </td>
+            <td><?= h(category_name($meal, $state['categories'])) ?></td>
+            <td><?= h($meal['location']) ?></td>
+            <td>★ <?= !empty($meal['rating']) ? number_format((float)$meal['rating'], 1) : 'Mới' ?></td>
+            <td><?= h($meal['price']) ?></td>
+            <td style="display:flex;gap:8px;align-items:center;">
+              <a class="table-action" href="<?= h(route_url('meals', ['edit' => $meal['id']])) ?>">Sửa</a>
+              <?= post_form_open('delete-meal', 'meals') ?><input type="hidden" name="id" value="<?= h($meal['id']) ?>"><button class="table-action danger" type="submit">Xóa</button></form>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
 </section>
