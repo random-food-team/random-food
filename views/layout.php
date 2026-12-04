@@ -171,5 +171,50 @@ $structuredData = [$breadcrumbItems];
   <p>Mỗi bữa ăn, một khám phá mới. <span>♡</span></p>
   <div><a href="<?= h(route_url('settings')) ?>">Cài đặt</a><?php if ($isAdminUser): ?><a href="<?= h(route_url('admin')) ?>">Quản trị</a><?php endif; ?></div>
 </footer>
+<script>
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('.share-copy-btn');
+  if (!btn) return;
+  var url = btn.getAttribute('data-share-url') || window.location.href;
+  var done = function () {
+    var old = btn.textContent;
+    btn.textContent = '✓ Đã sao chép link';
+    setTimeout(function () { btn.textContent = old; }, 2000);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(done);
+  } else {
+    var input = document.createElement('input');
+    input.value = url;
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand('copy');
+    document.body.removeChild(input);
+    done();
+  }
+});
+</script>
+<script>
+document.addEventListener('click', function (e) {
+  var emBtn = e.target.closest('.emoji-pick-btn');
+  if (!emBtn) return;
+  var input = document.getElementById('cat-emoji-input');
+  if (input) {
+    input.value = emBtn.getAttribute('data-emoji') || '';
+    input.focus();
+  }
+});
+</script>
+<script>
+document.addEventListener('input', function (e) {
+  if (e.target && e.target.id === 'admin-meal-search') {
+    var q = e.target.value.toLowerCase().trim();
+    var rows = document.querySelectorAll('#admin-meals-table tbody tr');
+    rows.forEach(function (tr) {
+      tr.style.display = tr.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+    });
+  }
+});
+</script>
 </body>
 </html>
