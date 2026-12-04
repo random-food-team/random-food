@@ -483,8 +483,10 @@ final class FoodModel
         $statement = $this->db->prepare('SELECT password_hash FROM users WHERE id = :id');
         $statement->execute(['id' => $user['id']]);
         $hash = (string)$statement->fetchColumn();
-        if ($hash === '' || !password_verify($currentPassword, $hash)) {
-            throw new RuntimeException('Mật khẩu hiện tại không chính xác.');
+        if ($hash !== '') {
+            if ($currentPassword === '' || !password_verify($currentPassword, $hash)) {
+                throw new RuntimeException('Mật khẩu hiện tại không chính xác.');
+            }
         }
 
         $update = $this->db->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
@@ -568,7 +570,7 @@ final class FoodModel
         if (!is_string($id) || $id === '') {
             return null;
         }
-        $statement = $this->db->prepare('SELECT id, name, email, role FROM users WHERE id = :id AND status = :status');
+        $statement = $this->db->prepare('SELECT id, name, email, role, password_hash FROM users WHERE id = :id AND status = :status');
         $statement->execute(['id' => $id, 'status' => 'Hoạt động']);
         $user = $statement->fetch();
         if (!$user) {
