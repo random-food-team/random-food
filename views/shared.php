@@ -128,8 +128,8 @@ function render_category_cards(array $categories, array $meals): string
 
 function render_review_table(array $reviews, array $meals, bool $controls = true): string
 {
-    $html = '<div class="table-wrap"><table><thead><tr><th>Người dùng</th><th>Món ăn</th><th>Đánh giá</th><th>Nội dung</th><th>Trạng thái</th>'
-        . ($controls ? '<th></th>' : '') . '</tr></thead><tbody>';
+    $html = '<div class="table-wrap"><table><thead><tr><th>Người dùng</th><th>Món ăn</th><th>Đánh giá</th><th>Nội dung</th><th>Thời gian</th><th>Trạng thái</th>'
+        . ($controls ? '<th>Thao tác</th>' : '') . '</tr></thead><tbody>';
     foreach ($reviews as $review) {
         $mealName = 'Món đã xóa';
         foreach ($meals as $meal) {
@@ -138,12 +138,20 @@ function render_review_table(array $reviews, array $meals, bool $controls = true
                 break;
             }
         }
+        $isHidden = $review['status'] !== 'Đã duyệt';
+        $dateText = !empty($review['date']) ? date('d/m/Y H:i', strtotime((string)$review['date'])) : '';
         $html .= '<tr><td><strong>' . h($review['name']) . '</strong></td><td>' . h($mealName) . '</td><td>★ ' . (int)$review['rating']
-            . '</td><td class="review-cell">' . h($review['text']) . '</td><td><span class="status-pill '
-            . ($review['status'] === 'Chờ duyệt' ? 'is-pending' : '') . '">' . h($review['status']) . '</span></td>';
+            . '</td><td class="review-cell">' . h($review['text']) . '</td><td><small>' . h($dateText) . '</small></td><td><span class="status-pill '
+            . ($isHidden ? 'is-pending' : '') . '">' . h($review['status']) . '</span></td>';
         if ($controls) {
-            $html .= '<td>' . post_form_open('approve-review', 'reviews')
-                . '<input type="hidden" name="id" value="' . h($review['id']) . '"><button class="table-action" type="submit">Duyệt</button></form></td>';
+            $toggleAction = $isHidden ? 'approve-review' : 'hide-review';
+            $toggleLabel = $isHidden ? 'Hiện' : 'Ẩn';
+            $html .= '<td><div style="display:flex;gap:8px;align-items:center;">'
+                . post_form_open($toggleAction, 'reviews')
+                . '<input type="hidden" name="id" value="' . h($review['id']) . '"><button class="table-action" type="submit">' . $toggleLabel . '</button></form>'
+                . post_form_open('delete-review', 'reviews')
+                . '<input type="hidden" name="id" value="' . h($review['id']) . '"><button class="table-action danger" type="submit">Xóa</button></form>'
+                . '</div></td>';
         }
         $html .= '</tr>';
     }
