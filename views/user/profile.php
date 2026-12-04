@@ -14,12 +14,14 @@
       <h2>Thông tin cá nhân</h2><p>Thông tin hồ sơ được lưu trong tài khoản của bạn.</p>
       <?= post_form_open('update-profile', 'profile') ?><label>Tên hiển thị<input name="name" value="<?= h($user['name']) ?>" required></label><label>Email<input value="<?= h($user['email']) ?>" disabled></label><button class="button button-primary" type="submit">Lưu thay đổi</button></form>
       <hr class="profile-divider">
-      <h2>Đổi mật khẩu</h2><p>Cập nhật mật khẩu mới để bảo vệ tài khoản của bạn.</p>
+      <?php $hasPassword = !empty($user['password_hash']); ?>
+      <h2><?= $hasPassword ? 'Đổi mật khẩu' : 'Tạo mật khẩu' ?></h2>
+      <p><?= $hasPassword ? 'Cập nhật mật khẩu mới để bảo vệ tài khoản của bạn.' : 'Tạo mật khẩu để sau này đăng nhập bằng email mà không cần Google.' ?></p>
       <?= post_form_open('change-password', 'profile') ?>
-        <label>Mật khẩu hiện tại<input name="current_password" type="password" required placeholder="Nhập mật khẩu hiện tại"></label>
+        <?php if ($hasPassword): ?><label>Mật khẩu hiện tại<input name="current_password" type="password" required placeholder="Nhập mật khẩu hiện tại"></label><?php endif; ?>
         <label>Mật khẩu mới<input name="new_password" type="password" minlength="6" required placeholder="Ít nhất 6 ký tự"></label>
         <label>Xác nhận mật khẩu mới<input name="confirm_password" type="password" minlength="6" required placeholder="Nhập lại mật khẩu mới"></label>
-        <button class="button button-light" type="submit">Cập nhật mật khẩu</button>
+        <button class="button button-light" type="submit"><?= $hasPassword ? 'Cập nhật mật khẩu' : 'Tạo mật khẩu' ?></button>
       </form>
       <hr class="profile-divider">
       <?= post_form_open('logout', 'profile') ?><button class="text-button" type="submit">Đăng xuất khỏi tài khoản</button></form>

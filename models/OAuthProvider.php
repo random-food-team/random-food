@@ -118,10 +118,26 @@ final class RandomFoodOAuthProvider
         }
 
         $prefix = strtoupper($provider);
+        $configPath = __DIR__ . '/oauth.local.php';
+        $config = is_file($configPath) ? require $configPath : [];
+        if (!is_array($config)) {
+            throw new RuntimeException('Cấu hình oauth.local.php không hợp lệ.');
+        }
+        $providerConfig = $config[$provider] ?? [];
+        if (!is_array($providerConfig)) {
+            $providerConfig = [];
+        }
+
         return [
-            'client_id' => self::environmentValue($prefix . '_CLIENT_ID'),
-            'client_secret' => self::environmentValue($prefix . '_CLIENT_SECRET'),
-            'redirect_uri' => self::environmentValue($prefix . '_REDIRECT_URI'),
+            'client_id' => isset($providerConfig['client_id'])
+                ? trim((string)$providerConfig['client_id'])
+                : self::environmentValue($prefix . '_CLIENT_ID'),
+            'client_secret' => isset($providerConfig['client_secret'])
+                ? trim((string)$providerConfig['client_secret'])
+                : self::environmentValue($prefix . '_CLIENT_SECRET'),
+            'redirect_uri' => isset($providerConfig['redirect_uri'])
+                ? trim((string)$providerConfig['redirect_uri'])
+                : self::environmentValue($prefix . '_REDIRECT_URI'),
         ];
     }
 

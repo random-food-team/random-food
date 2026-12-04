@@ -66,6 +66,33 @@ jobs:
           Path("models/database.local.php").write_text(php, encoding="utf-8")
           PY
 
+      - name: Create runtime OAuth config
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REDIRECT_URI: ${{ secrets.GOOGLE_REDIRECT_URI }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+          client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+          redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
+
+          config = {
+              "google": {
+                  "client_id": client_id,
+                  "client_secret": client_secret,
+                  "redirect_uri": redirect_uri,
+              }
+          }
+          php = "<?php\n" + "declare(strict_types=1);\n\n" + "return " + json.dumps(config, ensure_ascii=False) + ";\n"
+          php = php.replace("\\n", "\n")
+          Path("models/oauth.local.php").write_text(php, encoding="utf-8")
+          PY
+
       - name: Upload site to InfinityFree
         uses: SamKirkland/FTP-Deploy-Action@a51268f67f6605236975928ae28b0f7e9971d50a
         with:

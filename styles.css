@@ -1026,9 +1026,24 @@ h1,
   background: #fffaf6;
 }
 
-.google-mark {
-  color: #4285f4;
-  font-size: 14px;
+.google-login-button {
+  grid-column: 1 / -1;
+  min-height: 44px;
+  border-color: #dadce0;
+  font-size: 11px;
+  letter-spacing: 0.1px;
+}
+
+.google-login-button:hover {
+  border-color: #c7c9cc;
+  background: #f8fafd;
+  box-shadow: 0 2px 8px rgba(60, 64, 67, 0.08);
+}
+
+.google-logo {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
 }
 
 .facebook-mark {
