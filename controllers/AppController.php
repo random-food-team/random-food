@@ -35,7 +35,8 @@ final class AppController
 
         if (in_array($page, ['oauth-google', 'oauth-google-callback', 'oauth-facebook', 'oauth-facebook-callback'], true)) {
             $this->handleOAuthRoute($page);
-          
+        }
+
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($page, ['login', 'register'], true) && $this->model->state()['user']) {
             $this->redirect('profile');
         }
