@@ -72,7 +72,11 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REDIRECT_URI: ${{ secrets.GOOGLE_REDIRECT_URI }}
         run: |
+          if [ -z "$GOOGLE_CLIENT_ID" ] || [ -z "$GOOGLE_CLIENT_SECRET" ] || [ -z "$GOOGLE_REDIRECT_URI" ]; then
+            echo "::warning::Google sign-in is disabled until GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI are configured in repository Actions secrets."
+          fi
           python3 - <<'PY'
+          import base64
           import json
           import os
           from pathlib import Path
@@ -88,8 +92,8 @@ jobs:
                   "redirect_uri": redirect_uri,
               }
           }
-          php = "<?php\n" + "declare(strict_types=1);\n\n" + "return " + json.dumps(config, ensure_ascii=False) + ";\n"
-          php = php.replace("\\n", "\n")
+          payload = base64.b64encode(json.dumps(config, separators=(",", ":")).encode("utf-8")).decode("ascii")
+          php = "<?php\ndeclare(strict_types=1);\nreturn json_decode(base64_decode('" + payload + "'), true, 512, JSON_THROW_ON_ERROR);\n"
           Path("models/oauth.local.php").write_text(php, encoding="utf-8")
           PY
 
