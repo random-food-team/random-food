@@ -66,6 +66,16 @@ final class AppController
         $userReviews = ($page === 'profile' && $state['user']) ? $this->model->reviewsForUser($state['user']['id']) : [];
         $userSuggestions = ($page === 'profile' && $state['user']) ? $this->model->suggestionsForUser($state['user']['id']) : [];
         $pendingSuggestions = ($page === 'meals' && $this->model->isAdmin()) ? $this->model->pendingSuggestions() : [];
+        $editMeal = ($page === 'meals' && $this->model->isAdmin() && isset($_GET['edit'])) ? $this->model->meal((string)$_GET['edit']) : null;
+        $editCategory = null;
+        if ($page === 'categories' && $this->model->isAdmin() && isset($_GET['edit'])) {
+            foreach ($state['categories'] as $catCandidate) {
+                if ($catCandidate['id'] === (string)$_GET['edit']) {
+                    $editCategory = $catCandidate;
+                    break;
+                }
+            }
+        }
         if ($page === 'detail' && !$currentMeal) {
             http_response_code(404);
         }
@@ -108,7 +118,7 @@ final class AppController
         }
 
         $action = (string)($_POST['action'] ?? '');
-        if (in_array($action, ['add-meal', 'delete-meal', 'add-category', 'delete-category', 'approve-review', 'approve-suggestion', 'reject-suggestion'], true)
+        if (in_array($action, ['add-meal', 'update-meal', 'delete-meal', 'add-category', 'update-category', 'delete-category', 'approve-review', 'hide-review', 'delete-review', 'approve-suggestion', 'reject-suggestion', 'toggle-user-status', 'toggle-user-role', 'delete-user'], true)
             && !$this->model->isAdmin()) {
             $_SESSION['randomfood_flash'] = 'Bạn không có quyền thực hiện thao tác này.';
             $this->redirect('login');
@@ -225,9 +235,46 @@ final class AppController
                     $this->model->rejectSuggestion((string)($_POST['id'] ?? ''));
                     $_SESSION['randomfood_flash'] = 'Đã từ chối đề xuất món ăn.';
                     break;
+                case 'toggle-user-status':
+                    $nextStatus = $this->model->toggleUserStatus((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã chuyển trạng thái tài khoản sang: ' . $nextStatus . '.';
+                    break;
+                case 'toggle-user-role':
+                    $nextRole = $this->model->toggleUserRole((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã đổi vai trò tài khoản thành: ' . $nextRole . '.';
+                    break;
+                case 'delete-user':
+                    $this->model->deleteUser((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã xóa tài khoản người dùng.';
+                    break;
                 case 'add-meal':
-                    $this->model->addMeal((string)($_POST['name'] ?? ''), (string)($_POST['category'] ?? ''));
-                    $_SESSION['randomfood_flash'] = 'Đã thêm món ăn.';
+                    $uploadedImage = $this->handleImageUpload('image_file');
+                    $imageUrl = $uploadedImage !== '' ? $uploadedImage : trim((string)($_POST['image_url'] ?? ''));
+                    $this->model->addMeal(
+                        (string)($_POST['name'] ?? ''),
+                        (string)($_POST['category'] ?? ''),
+                        (string)($_POST['price'] ?? ''),
+                        (string)($_POST['location'] ?? 'Tất cả'),
+                        (string)($_POST['prep_time'] ?? ''),
+                        (string)($_POST['description'] ?? ''),
+                        $imageUrl
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã thêm món ăn mới.';
+                    break;
+                case 'update-meal':
+                    $uploadedImage = $this->handleImageUpload('image_file');
+                    $imageUrl = $uploadedImage !== '' ? $uploadedImage : trim((string)($_POST['image_url'] ?? ''));
+                    $this->model->updateMeal(
+                        (string)($_POST['id'] ?? ''),
+                        (string)($_POST['name'] ?? ''),
+                        (string)($_POST['category'] ?? ''),
+                        (string)($_POST['price'] ?? ''),
+                        (string)($_POST['location'] ?? 'Tất cả'),
+                        (string)($_POST['prep_time'] ?? ''),
+                        (string)($_POST['description'] ?? ''),
+                        $imageUrl
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã cập nhật thông tin món ăn.';
                     break;
                 case 'delete-meal':
                     $this->model->removeMeal((string)($_POST['id'] ?? ''));
@@ -237,13 +284,29 @@ final class AppController
                     $this->model->addCategory((string)($_POST['name'] ?? ''), (string)($_POST['emoji'] ?? ''));
                     $_SESSION['randomfood_flash'] = 'Đã thêm danh mục.';
                     break;
+                case 'update-category':
+                    $this->model->updateCategory(
+                        (string)($_POST['id'] ?? ''),
+                        (string)($_POST['name'] ?? ''),
+                        (string)($_POST['emoji'] ?? '')
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã cập nhật danh mục.';
+                    break;
                 case 'delete-category':
                     $this->model->removeCategory((string)($_POST['id'] ?? ''));
                     $_SESSION['randomfood_flash'] = 'Đã xóa danh mục.';
                     break;
                 case 'approve-review':
                     $this->model->approveReview((string)($_POST['id'] ?? ''));
-                    $_SESSION['randomfood_flash'] = 'Đánh giá đã được duyệt.';
+                    $_SESSION['randomfood_flash'] = 'Đã hiển thị đánh giá.';
+                    break;
+                case 'hide-review':
+                    $this->model->hideReview((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã ẩn đánh giá khỏi trang món ăn.';
+                    break;
+                case 'delete-review':
+                    $this->model->deleteReview((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã xóa đánh giá.';
                     break;
                 case 'add-review':
                     $mealId = (string)($_POST['id'] ?? '');
@@ -273,6 +336,42 @@ final class AppController
             $params['id'] = (string)$_POST['id'];
         }
         $this->redirect($redirectPage, $params);
+    }
+
+
+    private function handleImageUpload(string $fieldName): string
+    {
+        if (empty($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
+            return '';
+        }
+        $file = $_FILES[$fieldName];
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return '';
+        }
+        if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+            throw new RuntimeException('Tải ảnh lên thất bại, vui lòng thử lại.');
+        }
+        if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
+            throw new RuntimeException('Ảnh quá lớn (tối đa 5MB).');
+        }
+
+        $ext = strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+            throw new RuntimeException('Chỉ hỗ trợ ảnh định dạng JPG, PNG, WEBP hoặc GIF.');
+        }
+
+        $uploadDir = __DIR__ . '/../assets/uploads';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+            throw new RuntimeException('Không thể tạo thư mục lưu ảnh.');
+        }
+
+        $filename = 'meal-' . bin2hex(random_bytes(6)) . '.' . $ext;
+        $targetPath = $uploadDir . '/' . $filename;
+        if (!move_uploaded_file((string)$file['tmp_name'], $targetPath)) {
+            throw new RuntimeException('Không thể lưu file ảnh tải lên.');
+        }
+
+        return 'assets/uploads/' . $filename;
     }
 
     private function redirect(string $page, array $params = []): never

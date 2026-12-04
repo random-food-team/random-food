@@ -162,8 +162,15 @@ final class FoodModel
         return true;
     }
 
-    public function addMeal(string $name, string $category): void
-    {
+    public function addMeal(
+        string $name,
+        string $category,
+        string $price = '',
+        string $location = 'Tất cả',
+        string $prepTime = '',
+        string $description = '',
+        string $image = ''
+    ): void {
         $name = trim($name);
         if ($name === '') {
             throw new RuntimeException('Hãy nhập tên món ăn.');
@@ -178,26 +185,85 @@ final class FoodModel
             throw new RuntimeException('Món ăn này đã có trong danh sách.');
         }
 
+        if (!in_array($location, ['Tất cả', 'Miền Bắc', 'Miền Trung', 'Miền Nam'], true)) {
+            $location = 'Tất cả';
+        }
+        $price = trim($price) !== '' ? trim($price) : '35.000–55.000đ';
+        $prepTime = trim($prepTime) !== '' ? trim($prepTime) : '20 phút';
+        $description = trim($description) !== '' ? trim($description) : 'Món ' . rf_lower($categoryInfo['name']) . ' mới được thêm vào thực đơn.';
+        $image = trim($image);
+
         $statement = $this->db->prepare(
-            'INSERT INTO meals (id, category_id, name, emoji, description, image)
-             VALUES (:id, :category_id, :name, :emoji, :description, :image)'
+            'INSERT INTO meals (id, category_id, name, emoji, price, location, prep_time, description, image)
+             VALUES (:id, :category_id, :name, :emoji, :price, :location, :prep_time, :description, :image)'
         );
         $statement->execute([
             'id' => 'custom-' . bin2hex(random_bytes(6)),
             'category_id' => $category,
             'name' => $name,
             'emoji' => $categoryInfo['emoji'],
-            'description' => 'Món ' . rf_lower($categoryInfo['name']) . ' do bạn thêm vào danh sách.',
-            'image' => '',
+            'price' => $price,
+            'location' => $location,
+            'prep_time' => $prepTime,
+            'description' => $description,
+            'image' => $image,
+        ]);
+    }
+
+    public function updateMeal(
+        string $id,
+        string $name,
+        string $category,
+        string $price,
+        string $location,
+        string $prepTime,
+        string $description,
+        string $image = ''
+    ): void {
+        $existing = $this->meal($id);
+        if (!$existing) {
+            throw new RuntimeException('Không tìm thấy món ăn cần sửa.');
+        }
+        $name = trim($name);
+        if ($name === '') {
+            throw new RuntimeException('Tên món ăn không được để trống.');
+        }
+        $categoryInfo = $this->category($category);
+        if (!$categoryInfo) {
+            throw new RuntimeException('Danh mục món ăn không hợp lệ.');
+        }
+        if (!in_array($location, ['Tất cả', 'Miền Bắc', 'Miền Trung', 'Miền Nam'], true)) {
+            $location = 'Tất cả';
+        }
+
+        $finalImage = trim($image) !== '' ? trim($image) : (string)$existing['image'];
+
+        $statement = $this->db->prepare(
+            'UPDATE meals
+             SET category_id = :category_id, name = :name, emoji = :emoji,
+                 price = :price, location = :location, prep_time = :prep_time,
+                 description = :description, image = :image
+             WHERE id = :id'
+        );
+        $statement->execute([
+            'id' => $id,
+            'category_id' => $category,
+            'name' => $name,
+            'emoji' => $categoryInfo['emoji'],
+            'price' => trim($price) !== '' ? trim($price) : (string)$existing['price'],
+            'location' => $location,
+            'prep_time' => trim($prepTime) !== '' ? trim($prepTime) : (string)$existing['time'],
+            'description' => trim($description) !== '' ? trim($description) : (string)$existing['description'],
+            'image' => $finalImage,
         ]);
     }
 
     public function removeMeal(string $id): void
     {
-        $statement = $this->db->prepare('DELETE FROM meals WHERE id = :id AND is_seed = 0');
+        $statement = $this->db->prepare('DELETE FROM meals WHERE id = :id');
         $statement->execute(['id' => $id]);
         if ($statement->rowCount() === 0) {
-            throw new RuntimeException('Không tìm thấy món tự thêm để xóa.');
+            throw new RuntimeException('Không tìm thấy món ăn để xóa.');
         }
     }
 
@@ -218,6 +284,30 @@ final class FoodModel
             'id' => 'category-' . bin2hex(random_bytes(6)),
             'name' => $name,
             'emoji' => trim($emoji) !== '' ? rf_substr(trim($emoji), 4) : '🍽️',
+        ]);
+    }
+
+    public function updateCategory(string $id, string $name, string $emoji): void
+    {
+        $existing = $this->category($id);
+        if (!$existing) {
+            throw new RuntimeException('Không tìm thấy danh mục cần sửa.');
+        }
+        $name = trim($name);
+        if ($name === '') {
+            throw new RuntimeException('Tên danh mục không được để trống.');
+        }
+        $duplicate = $this->db->prepare('SELECT 1 FROM categories WHERE name = :name AND id <> :id');
+        $duplicate->execute(['name' => $name, 'id' => $id]);
+        if ($duplicate->fetchColumn()) {
+            throw new RuntimeException('Tên danh mục này đã tồn tại.');
+        }
+
+        $statement = $this->db->prepare('UPDATE categories SET name = :name, emoji = :emoji WHERE id = :id');
+        $statement->execute([
+            'id' => $id,
+            'name' => $name,
+            'emoji' => trim($emoji) !== '' ? rf_substr(trim($emoji), 4) : (string)$existing['emoji'],
         ]);
     }
 
@@ -342,7 +432,7 @@ final class FoodModel
         ]);
     }
 
-public function addReview(string $mealId, int $rating, string $text): void
+    public function addReview(string $mealId, int $rating, string $text): void
     {
         if (!$this->meal($mealId)) {
             throw new RuntimeException('Không tìm thấy món ăn để đánh giá.');
@@ -366,7 +456,6 @@ public function addReview(string $mealId, int $rating, string $text): void
             'review_text' => $text,
         ]);
 
-        // Cập nhật luôn điểm trung bình và tổng số lượt đánh giá của món ăn
         $updateMeal = $this->db->prepare(
             'UPDATE meals
              SET rating = ROUND(((rating * review_count) + :rating) / (review_count + 1), 1),
@@ -390,6 +479,35 @@ public function addReview(string $mealId, int $rating, string $text): void
                 throw new RuntimeException('Không tìm thấy đánh giá cần cập nhật.');
             }
         }
+    }
+
+    public function hideReview(string $id): void
+    {
+        $statement = $this->db->prepare("UPDATE reviews SET status = 'pending' WHERE id = :id");
+        $statement->execute(['id' => $id]);
+        if ($statement->rowCount() === 0) {
+            $exists = $this->db->prepare('SELECT 1 FROM reviews WHERE id = :id');
+            $exists->execute(['id' => $id]);
+            if (!$exists->fetchColumn()) {
+                throw new RuntimeException('Không tìm thấy đánh giá cần ẩn.');
+            }
+        }
+    }
+
+    public function deleteReview(string $id): void
+    {
+        $find = $this->db->prepare('SELECT meal_id FROM reviews WHERE id = :id');
+        $find->execute(['id' => $id]);
+        $mealId = $find->fetchColumn();
+        if (!$mealId) {
+            throw new RuntimeException('Không tìm thấy đánh giá để xóa.');
+        }
+
+        $statement = $this->db->prepare('DELETE FROM reviews WHERE id = :id');
+        $statement->execute(['id' => $id]);
+
+        $upd = $this->db->prepare('UPDATE meals SET review_count = GREATEST(review_count - 1, 0) WHERE id = :meal_id');
+        $upd->execute(['meal_id' => $mealId]);
     }
 
 
@@ -729,6 +847,58 @@ public function addReview(string $mealId, int $rating, string $text): void
         $upd->execute(['id' => $id]);
     }
 
+
+    public function toggleUserStatus(string $targetId): string
+    {
+        $me = $this->currentUser();
+        if ($me && $me['id'] === $targetId) {
+            throw new RuntimeException('Bạn không thể tự khóa tài khoản đang đăng nhập.');
+        }
+        $stmt = $this->db->prepare('SELECT status FROM users WHERE id = :id');
+        $stmt->execute(['id' => $targetId]);
+        $current = $stmt->fetchColumn();
+        if ($current === false) {
+            throw new RuntimeException('Không tìm thấy tài khoản.');
+        }
+
+        $next = $current === 'Hoạt động' ? 'Đã khóa' : 'Hoạt động';
+        $upd = $this->db->prepare('UPDATE users SET status = :status WHERE id = :id');
+        $upd->execute(['status' => $next, 'id' => $targetId]);
+        return $next;
+    }
+
+    public function toggleUserRole(string $targetId): string
+    {
+        $me = $this->currentUser();
+        if ($me && $me['id'] === $targetId) {
+            throw new RuntimeException('Bạn không thể tự đổi vai trò của chính mình.');
+        }
+        $stmt = $this->db->prepare('SELECT role FROM users WHERE id = :id');
+        $stmt->execute(['id' => $targetId]);
+        $current = $stmt->fetchColumn();
+        if ($current === false) {
+            throw new RuntimeException('Không tìm thấy tài khoản.');
+        }
+
+        $next = $current === 'admin' ? 'user' : 'admin';
+        $upd = $this->db->prepare('UPDATE users SET role = :role WHERE id = :id');
+        $upd->execute(['role' => $next, 'id' => $targetId]);
+        return $next === 'admin' ? 'Quản trị' : 'Thành viên';
+    }
+
+    public function deleteUser(string $targetId): void
+    {
+        $me = $this->currentUser();
+        if ($me && $me['id'] === $targetId) {
+            throw new RuntimeException('Bạn không thể tự xóa tài khoản đang đăng nhập.');
+        }
+        $stmt = $this->db->prepare('DELETE FROM users WHERE id = :id');
+        $stmt->execute(['id' => $targetId]);
+        if ($stmt->rowCount() === 0) {
+            throw new RuntimeException('Không tìm thấy tài khoản để xóa.');
+        }
+    }
+
     private function currentUser(): ?array
     {
         $id = $_SESSION['randomfood']['userId'] ?? null;
@@ -766,12 +936,12 @@ public function addReview(string $mealId, int $rating, string $text): void
     private function reviews(): array
     {
         $statement = $this->db->query(
-            'SELECT id, reviewer_name AS name, meal_id AS mealId, rating, review_text AS `text`, status
+            'SELECT id, reviewer_name AS name, meal_id AS mealId, rating, review_text AS `text`, status, created_at AS `date`
              FROM reviews ORDER BY created_at DESC, id DESC'
         );
         $reviews = $statement->fetchAll();
         foreach ($reviews as &$review) {
-            $review['status'] = $review['status'] === 'pending' ? 'Chờ duyệt' : 'Đã duyệt';
+            $review['status'] = $review['status'] === 'pending' ? 'Đang ẩn' : 'Đã duyệt';
             $review['rating'] = (int)$review['rating'];
         }
         unset($review);

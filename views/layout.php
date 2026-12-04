@@ -194,5 +194,27 @@ document.addEventListener('click', function (e) {
   }
 });
 </script>
+<script>
+document.addEventListener('click', function (e) {
+  var emBtn = e.target.closest('.emoji-pick-btn');
+  if (!emBtn) return;
+  var input = document.getElementById('cat-emoji-input');
+  if (input) {
+    input.value = emBtn.getAttribute('data-emoji') || '';
+    input.focus();
+  }
+});
+</script>
+<script>
+document.addEventListener('input', function (e) {
+  if (e.target && e.target.id === 'admin-meal-search') {
+    var q = e.target.value.toLowerCase().trim();
+    var rows = document.querySelectorAll('#admin-meals-table tbody tr');
+    rows.forEach(function (tr) {
+      tr.style.display = tr.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+    });
+  }
+});
+</script>
 </body>
 </html>
