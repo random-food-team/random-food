@@ -2048,3 +2048,127 @@ td strong {
     justify-content: flex-end;
   }
 }
+
+
+/* Random filters, my reviews, and meal suggestions */
+.random-filter-form {
+  width: 100%;
+  margin-top: 14px;
+}
+
+.random-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.meal-review-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.user-reviews-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.user-review-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff9f4;
+  border: 1px solid #f0dfd1;
+}
+
+.user-review-row p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #5b4f47;
+}
+
+.suggest-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .random-filters,
+  .suggest-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Admin add/edit meal form */
+.admin-meal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-meal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-meal-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4f433b;
+}
+
+.admin-meal-form input,
+.admin-meal-form select,
+.admin-meal-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e6d7ca;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+}
+
+@media (max-width: 640px) {
+  .admin-meal-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Emoji picker row */
+.emoji-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 18px;
+}
+
+.emoji-pick-btn {
+  border: 1px solid #eadad0;
+  background: #fff9f4;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.emoji-pick-btn:hover {
+  border-color: #e85d04;
+  transform: translateY(-1px);
+}
