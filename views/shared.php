@@ -88,7 +88,7 @@ function render_meal_image(array $meal, string $className = ''): string
 {
     $color = ($meal['category'] ?? '') === 'vegetarian' ? '#dce9cf' : '#f8dfca';
     $image = !empty($meal['image'])
-        ? '<img src="' . h($meal['image']) . '" alt="' . h($meal['name']) . '" loading="lazy">'
+        ? '<img src="' . h($meal['image']) . '" alt="' . h($meal['name']) . '" loading="lazy" onerror="this.style.display=\'none\'">'
         : '';
     return '<div class="food-image ' . h($className) . '" style="--meal-color:' . $color . '">'
         . '<span class="food-image-fallback" aria-hidden="true">' . h($meal['emoji'] ?? '🍽️') . '</span>' . $image . '</div>';

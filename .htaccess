@@ -1,13 +1,20 @@
-DirectoryIndex index.php
-
+# Định tuyến Clean URL về index.php (Apache / XAMPP / InfinityFree)
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    RewriteCond %{REQUEST_FILENAME} -f [OR]
-    RewriteCond %{REQUEST_FILENAME} -d
-    RewriteRule ^ - [L]
-
-    RewriteRule ^sitemap\.xml$ sitemap.php [L]
-
-    RewriteRule ^ index.php [L]
+    # Không chuyển hướng các file hoặc thư mục có thật (CSS, ảnh, JS...)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L,QSA]
 </IfModule>
+
+# Bảo vệ file cấu hình, dữ liệu mẫu và SQL không bị truy cập trực tiếp qua trình duyệt
+<FilesMatch "\.(sql|json|local\.php)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
