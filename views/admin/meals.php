@@ -78,7 +78,7 @@
     <?php foreach ($meals as $meal): ?><tr>
       <td>
         <span class="table-food">
-          <?php if (!empty($meal['image'])): ?><img src="<?= h($meal['image']) ?>" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:8px;"><?php else: ?><?= h($meal['emoji']) ?><?php endif; ?>
+          <?php if (!empty($meal['image'])): ?><img src="<?= h($meal['image']) ?>" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:8px;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';"><span style="display:none;"><?= h($meal['emoji']) ?></span><?php else: ?><?= h($meal['emoji']) ?><?php endif; ?>
           <strong><?= h($meal['name']) ?></strong>
         </span>
       </td>

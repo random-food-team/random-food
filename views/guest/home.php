@@ -1,11 +1,26 @@
 <?php
 $featured = $meals[0] ?? null;
+$dailyPool = $visibleMeals !== [] ? $visibleMeals : $meals;
+$dailySuggestion = null;
+if (!empty($state['settings']['notifications']) && $dailyPool !== []) {
+    $dayIndex = crc32(date('Y-m-d')) % count($dailyPool);
+    $dailySuggestion = $dailyPool[$dayIndex];
+}
 $popularMeals = $meals;
 usort($popularMeals, static function (array $first, array $second): int {
     $ratingOrder = (float)$second['rating'] <=> (float)$first['rating'];
     return $ratingOrder !== 0 ? $ratingOrder : ((int)$second['reviews'] <=> (int)$first['reviews']);
 });
 ?>
+<?php if ($dailySuggestion): ?>
+  <div class="daily-notify-banner panel">
+    <span>🔔 <strong>Gợi ý hôm nay cho bạn:</strong> <?= h($dailySuggestion['emoji'] . ' ' . $dailySuggestion['name']) ?> (<?= h($dailySuggestion['price']) ?>)</span>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="text-link" href="<?= h(route_url('detail', ['id' => $dailySuggestion['id']])) ?>">Xem món →</a>
+      <a class="muted" style="font-size:13px;" href="<?= h(route_url('settings')) ?>">Tắt thông báo</a>
+    </div>
+  </div>
+<?php endif; ?>
 <section class="hero">
   <div class="hero-copy">
     <span class="hero-badge">✦ Mỗi bữa ăn, một khám phá mới</span>

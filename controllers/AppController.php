@@ -1,10 +1,14 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/FoodModel.php';
 require_once __DIR__ . '/../views/shared.php';
 
-final class AppController
+/**
+ * AppController điều phối luồng request, phân quyền và xử lý các hành động người dùng / quản trị.
+ */
+final class AppController extends BaseController
 {
     private FoodModel $model;
     private array $pages = [
@@ -66,6 +70,7 @@ final class AppController
         $userReviews = ($page === 'profile' && $state['user']) ? $this->model->reviewsForUser($state['user']['id']) : [];
         $userSuggestions = ($page === 'profile' && $state['user']) ? $this->model->suggestionsForUser($state['user']['id']) : [];
         $pendingSuggestions = ($page === 'meals' && $this->model->isAdmin()) ? $this->model->pendingSuggestions() : [];
+        $adminStats = ($page === 'admin' && $this->model->isAdmin()) ? $this->model->adminGlobalStats() : ['favorites' => 0, 'history' => 0, 'pendingSuggestions' => 0];
         $editMeal = ($page === 'meals' && $this->model->isAdmin() && isset($_GET['edit'])) ? $this->model->meal((string)$_GET['edit']) : null;
         $editCategory = null;
         if ($page === 'categories' && $this->model->isAdmin() && isset($_GET['edit'])) {
@@ -336,47 +341,5 @@ final class AppController
             $params['id'] = (string)$_POST['id'];
         }
         $this->redirect($redirectPage, $params);
-    }
-
-
-    private function handleImageUpload(string $fieldName): string
-    {
-        if (empty($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
-            return '';
-        }
-        $file = $_FILES[$fieldName];
-        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-            return '';
-        }
-        if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-            throw new RuntimeException('Tải ảnh lên thất bại, vui lòng thử lại.');
-        }
-        if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
-            throw new RuntimeException('Ảnh quá lớn (tối đa 5MB).');
-        }
-
-        $ext = strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
-        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
-            throw new RuntimeException('Chỉ hỗ trợ ảnh định dạng JPG, PNG, WEBP hoặc GIF.');
-        }
-
-        $uploadDir = __DIR__ . '/../assets/uploads';
-        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
-            throw new RuntimeException('Không thể tạo thư mục lưu ảnh.');
-        }
-
-        $filename = 'meal-' . bin2hex(random_bytes(6)) . '.' . $ext;
-        $targetPath = $uploadDir . '/' . $filename;
-        if (!move_uploaded_file((string)$file['tmp_name'], $targetPath)) {
-            throw new RuntimeException('Không thể lưu file ảnh tải lên.');
-        }
-
-        return 'assets/uploads/' . $filename;
-    }
-
-    private function redirect(string $page, array $params = []): never
-    {
-        header('Location: ' . route_url($page, $params), true, 303);
-        exit;
     }
 }
