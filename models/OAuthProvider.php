@@ -129,22 +129,46 @@ final class RandomFoodOAuthProvider
         }
 
         return [
-            'client_id' => isset($providerConfig['client_id'])
-                ? trim((string)$providerConfig['client_id'])
-                : self::environmentValue($prefix . '_CLIENT_ID'),
-            'client_secret' => isset($providerConfig['client_secret'])
-                ? trim((string)$providerConfig['client_secret'])
-                : self::environmentValue($prefix . '_CLIENT_SECRET'),
-            'redirect_uri' => isset($providerConfig['redirect_uri'])
-                ? trim((string)$providerConfig['redirect_uri'])
-                : self::environmentValue($prefix . '_REDIRECT_URI'),
+            'client_id' => self::configuredValue(
+                $providerConfig['client_id'] ?? null,
+                self::environmentValue($prefix . '_CLIENT_ID')
+            ),
+            'client_secret' => self::configuredValue(
+                $providerConfig['client_secret'] ?? null,
+                self::environmentValue($prefix . '_CLIENT_SECRET')
+            ),
+            'redirect_uri' => self::configuredValue(
+                $providerConfig['redirect_uri'] ?? null,
+                self::environmentValue($prefix . '_REDIRECT_URI')
+            ),
         ];
+    }
+
+    private static function configuredValue(mixed $localValue, string $environmentValue): string
+    {
+        $local = is_string($localValue) ? trim($localValue) : '';
+        return $local !== '' ? $local : $environmentValue;
     }
 
     private static function environmentValue(string $key): string
     {
         $value = getenv($key);
-        return is_string($value) ? trim($value) : '';
+        if (is_string($value) && trim($value) !== '') {
+            return trim($value);
+        }
+        if (isset($_ENV[$key]) && is_string($_ENV[$key])) {
+            $value = trim($_ENV[$key]);
+            if ($value !== '') {
+                return $value;
+            }
+        }
+        if (isset($_SERVER[$key]) && is_string($_SERVER[$key])) {
+            $value = trim($_SERVER[$key]);
+            if ($value !== '') {
+                return $value;
+            }
+        }
+        return '';
     }
 
     private static function providerName(string $provider): string
