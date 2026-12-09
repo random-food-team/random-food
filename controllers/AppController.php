@@ -1,11 +1,15 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/FoodModel.php';
 require_once __DIR__ . '/../models/OAuthProvider.php';
 require_once __DIR__ . '/../views/shared.php';
 
-final class AppController
+/**
+ * AppController điều phối luồng request, phân quyền và xử lý các hành động người dùng / quản trị.
+ */
+final class AppController extends BaseController
 {
     private FoodModel $model;
     private array $pages = [
@@ -60,11 +64,29 @@ final class AppController
         if ($category !== 'all' && !in_array($category, array_column($state['categories'], 'id'), true)) {
             $category = 'all';
         }
+        $priceRange = (string)($_GET['price_range'] ?? 'all');
+        if (!in_array($priceRange, ['all', 'under_35', '35_55', 'over_55'], true)) {
+            $priceRange = 'all';
+        }
         $meals = $this->model->meals();
-        $visibleMeals = $this->model->visibleMeals($query, $category, $selectedRegion);
+        $visibleMeals = $this->model->visibleMeals($query, $category, $selectedRegion, $priceRange);
         $currentMeal = $page === 'detail' ? $this->model->meal((string)($_GET['id'] ?? '')) : null;
         $approvedReviews = ($page === 'detail' && $currentMeal) ? $this->model->approvedReviewsForMeal($currentMeal['id']) : [];
         $userStats = ($page === 'profile' && $state['user']) ? $this->model->userStats($state['user']['id']) : ['favorites' => count($state['favorites']), 'history' => count($state['history']), 'reviews' => 0];
+        $userReviews = ($page === 'profile' && $state['user']) ? $this->model->reviewsForUser($state['user']['id']) : [];
+        $userSuggestions = ($page === 'profile' && $state['user']) ? $this->model->suggestionsForUser($state['user']['id']) : [];
+        $pendingSuggestions = ($page === 'meals' && $this->model->isAdmin()) ? $this->model->pendingSuggestions() : [];
+        $adminStats = ($page === 'admin' && $this->model->isAdmin()) ? $this->model->adminGlobalStats() : ['favorites' => 0, 'history' => 0, 'pendingSuggestions' => 0];
+        $editMeal = ($page === 'meals' && $this->model->isAdmin() && isset($_GET['edit'])) ? $this->model->meal((string)$_GET['edit']) : null;
+        $editCategory = null;
+        if ($page === 'categories' && $this->model->isAdmin() && isset($_GET['edit'])) {
+            foreach ($state['categories'] as $catCandidate) {
+                if ($catCandidate['id'] === (string)$_GET['edit']) {
+                    $editCategory = $catCandidate;
+                    break;
+                }
+            }
+        }
         if ($page === 'detail' && !$currentMeal) {
             http_response_code(404);
         }
@@ -107,7 +129,7 @@ final class AppController
         }
 
         $action = (string)($_POST['action'] ?? '');
-        if (in_array($action, ['add-meal', 'delete-meal', 'add-category', 'delete-category', 'approve-review'], true)
+        if (in_array($action, ['add-meal', 'update-meal', 'delete-meal', 'add-category', 'update-category', 'delete-category', 'approve-review', 'hide-review', 'delete-review', 'approve-suggestion', 'reject-suggestion', 'toggle-user-status', 'toggle-user-role', 'delete-user'], true)
             && !$this->model->isAdmin()) {
             $_SESSION['randomfood_flash'] = 'Bạn không có quyền thực hiện thao tác này.';
             $this->redirect('login');
@@ -121,15 +143,29 @@ final class AppController
         try {
             switch ($action) {
                 case 'pick-random':
+                    $pickCategory = (string)($_POST['category'] ?? 'all');
+                    $pickRegion = isset($_POST['region']) && $_POST['region'] !== '' ? (string)$_POST['region'] : null;
+                    $pickPrice = (string)($_POST['price_range'] ?? 'all');
                     $meal = $this->model->pickRandomMeal(
                         (string)($_POST['q'] ?? ''),
-                        (string)($_POST['category'] ?? 'all'),
-                        (string)($_POST['region'] ?? 'Tất cả')
+                        $pickCategory,
+                        $pickRegion,
+                        $pickPrice
                     );
                     if (!$meal) {
-                        throw new RuntimeException('Không có món phù hợp. Hãy đổi bộ lọc ở trang Khám phá.');
+                        throw new RuntimeException('Không có món phù hợp với bộ lọc hiện tại. Hãy thử chọn lại nhé.');
                     }
-                    $this->redirect('random', ['id' => $meal['id']]);
+                    $redirectParams = ['id' => $meal['id']];
+                    if ($pickCategory !== 'all') {
+                        $redirectParams['category'] = $pickCategory;
+                    }
+                    if ($pickRegion !== null) {
+                        $redirectParams['region'] = $pickRegion;
+                    }
+                    if ($pickPrice !== 'all') {
+                        $redirectParams['price_range'] = $pickPrice;
+                    }
+                    $this->redirect('random', $redirectParams);
                 case 'toggle-favorite':
                     $added = $this->model->toggleFavorite((string)($_POST['id'] ?? ''));
                     $_SESSION['randomfood_flash'] = $added ? 'Đã lưu vào món yêu thích.' : 'Đã bỏ khỏi món yêu thích.';
@@ -187,9 +223,69 @@ final class AppController
                     $this->model->clearHistory();
                     $_SESSION['randomfood_flash'] = 'Đã xóa toàn bộ lịch sử random.';
                     break;
+                case 'delete-own-review':
+                    $this->model->deleteOwnReview((string)($_POST['review_id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã xóa đánh giá của bạn.';
+                    break;
+                case 'suggest-meal':
+                    $this->model->suggestMeal(
+                        (string)($_POST['name'] ?? ''),
+                        (string)($_POST['category'] ?? ''),
+                        (string)($_POST['location'] ?? 'Tất cả'),
+                        (string)($_POST['price'] ?? ''),
+                        (string)($_POST['prep_time'] ?? ''),
+                        (string)($_POST['description'] ?? '')
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã gửi đề xuất món mới! Món sẽ hiển thị sau khi Admin duyệt.';
+                    break;
+                case 'approve-suggestion':
+                    $this->model->approveSuggestion((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã duyệt và thêm món đề xuất vào thực đơn.';
+                    break;
+                case 'reject-suggestion':
+                    $this->model->rejectSuggestion((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã từ chối đề xuất món ăn.';
+                    break;
+                case 'toggle-user-status':
+                    $nextStatus = $this->model->toggleUserStatus((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã chuyển trạng thái tài khoản sang: ' . $nextStatus . '.';
+                    break;
+                case 'toggle-user-role':
+                    $nextRole = $this->model->toggleUserRole((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã đổi vai trò tài khoản thành: ' . $nextRole . '.';
+                    break;
+                case 'delete-user':
+                    $this->model->deleteUser((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã xóa tài khoản người dùng.';
+                    break;
                 case 'add-meal':
-                    $this->model->addMeal((string)($_POST['name'] ?? ''), (string)($_POST['category'] ?? ''));
-                    $_SESSION['randomfood_flash'] = 'Đã thêm món ăn.';
+                    $uploadedImage = $this->handleImageUpload('image_file');
+                    $imageUrl = $uploadedImage !== '' ? $uploadedImage : trim((string)($_POST['image_url'] ?? ''));
+                    $this->model->addMeal(
+                        (string)($_POST['name'] ?? ''),
+                        (string)($_POST['category'] ?? ''),
+                        (string)($_POST['price'] ?? ''),
+                        (string)($_POST['location'] ?? 'Tất cả'),
+                        (string)($_POST['prep_time'] ?? ''),
+                        (string)($_POST['description'] ?? ''),
+                        $imageUrl
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã thêm món ăn mới.';
+                    break;
+                case 'update-meal':
+                    $uploadedImage = $this->handleImageUpload('image_file');
+                    $imageUrl = $uploadedImage !== '' ? $uploadedImage : trim((string)($_POST['image_url'] ?? ''));
+                    $this->model->updateMeal(
+                        (string)($_POST['id'] ?? ''),
+                        (string)($_POST['name'] ?? ''),
+                        (string)($_POST['category'] ?? ''),
+                        (string)($_POST['price'] ?? ''),
+                        (string)($_POST['location'] ?? 'Tất cả'),
+                        (string)($_POST['prep_time'] ?? ''),
+                        (string)($_POST['description'] ?? ''),
+                        $imageUrl
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã cập nhật thông tin món ăn.';
                     break;
                 case 'delete-meal':
                     $this->model->removeMeal((string)($_POST['id'] ?? ''));
@@ -199,18 +295,34 @@ final class AppController
                     $this->model->addCategory((string)($_POST['name'] ?? ''), (string)($_POST['emoji'] ?? ''));
                     $_SESSION['randomfood_flash'] = 'Đã thêm danh mục.';
                     break;
+                case 'update-category':
+                    $this->model->updateCategory(
+                        (string)($_POST['id'] ?? ''),
+                        (string)($_POST['name'] ?? ''),
+                        (string)($_POST['emoji'] ?? '')
+                    );
+                    $_SESSION['randomfood_flash'] = 'Đã cập nhật danh mục.';
+                    break;
                 case 'delete-category':
                     $this->model->removeCategory((string)($_POST['id'] ?? ''));
                     $_SESSION['randomfood_flash'] = 'Đã xóa danh mục.';
                     break;
                 case 'approve-review':
                     $this->model->approveReview((string)($_POST['id'] ?? ''));
-                    $_SESSION['randomfood_flash'] = 'Đánh giá đã được duyệt.';
+                    $_SESSION['randomfood_flash'] = 'Đã hiển thị đánh giá.';
+                    break;
+                case 'hide-review':
+                    $this->model->hideReview((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã ẩn đánh giá khỏi trang món ăn.';
+                    break;
+                case 'delete-review':
+                    $this->model->deleteReview((string)($_POST['id'] ?? ''));
+                    $_SESSION['randomfood_flash'] = 'Đã xóa đánh giá.';
                     break;
                 case 'add-review':
                     $mealId = (string)($_POST['id'] ?? '');
                     $this->model->addReview($mealId, (int)($_POST['rating'] ?? 0), (string)($_POST['text'] ?? ''));
-                    $_SESSION['randomfood_flash'] = 'Đánh giá đã lưu ở trạng thái chờ duyệt.';
+                    $_SESSION['randomfood_flash'] = 'Cảm ơn bạn! Đánh giá của bạn đã được đăng.';
                     $this->redirect('detail', ['id' => $mealId]);
                 case 'update-settings':
                     $this->model->updateSettings(
@@ -255,7 +367,12 @@ final class AppController
         }
 
         if (isset($_GET['error'])) {
-            $_SESSION['randomfood_flash'] = 'Bạn đã hủy đăng nhập bằng ' . ($provider === 'google' ? 'Google.' : 'Facebook.');
+            $errorCode = strtolower(trim((string)($_GET['error'] ?? '')));
+            if ($errorCode === 'access_denied') {
+                $_SESSION['randomfood_flash'] = 'Bạn đã hủy đăng nhập bằng ' . ($provider === 'google' ? 'Google.' : 'Facebook.');
+            } else {
+                $_SESSION['randomfood_flash'] = 'Nhà cung cấp không thể hoàn tất đăng nhập. Vui lòng thử lại.';
+            }
             $this->redirect('login');
         }
 
@@ -282,9 +399,4 @@ final class AppController
         }
     }
 
-    private function redirect(string $page, array $params = []): never
-    {
-        header('Location: ' . route_url($page, $params), true, 303);
-        exit;
-    }
 }

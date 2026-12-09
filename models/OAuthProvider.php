@@ -8,7 +8,7 @@ final class RandomFoodOAuthProvider
         $settings = self::settings($provider);
         return $settings['client_id'] !== ''
             && $settings['client_secret'] !== ''
-            && $settings['redirect_uri'] !== '';
+            && self::isValidRedirectUri($settings['redirect_uri']);
     }
 
     public static function start(string $provider): never
@@ -54,6 +54,7 @@ final class RandomFoodOAuthProvider
             || !isset($savedState['value'], $savedState['created_at'])
             || !is_string($savedState['value'])
             || !is_int($savedState['created_at'])
+            || $savedState['created_at'] > time()
             || time() - $savedState['created_at'] > 600
             || !hash_equals($savedState['value'], $state)) {
             throw new RuntimeException('Phiên đăng nhập mạng xã hội đã hết hạn. Vui lòng thử lại.');
@@ -87,7 +88,8 @@ final class RandomFoodOAuthProvider
                 null,
                 ['Authorization: Bearer ' . $token['access_token']]
             );
-            if (($profile['email_verified'] ?? false) !== true) {
+            $emailVerified = $profile['email_verified'] ?? false;
+            if (!($emailVerified === true || $emailVerified === 1 || $emailVerified === 'true')) {
                 throw new RuntimeException('Tài khoản Google cần có email đã xác minh.');
             }
         } else {
@@ -118,17 +120,98 @@ final class RandomFoodOAuthProvider
         }
 
         $prefix = strtoupper($provider);
+        $configPath = __DIR__ . '/oauth.local.php';
+        $config = is_file($configPath) ? require $configPath : [];
+        if (!is_array($config)) {
+            throw new RuntimeException('Cấu hình oauth.local.php không hợp lệ.');
+        }
+        $providerConfig = $config[$provider] ?? [];
+        if (!is_array($providerConfig)) {
+            $providerConfig = [];
+        }
+
         return [
-            'client_id' => self::environmentValue($prefix . '_CLIENT_ID'),
-            'client_secret' => self::environmentValue($prefix . '_CLIENT_SECRET'),
-            'redirect_uri' => self::environmentValue($prefix . '_REDIRECT_URI'),
+            'client_id' => self::configuredValue(
+                $providerConfig['client_id'] ?? null,
+                self::environmentValue($prefix . '_CLIENT_ID')
+            ),
+            'client_secret' => self::configuredValue(
+                $providerConfig['client_secret'] ?? null,
+                self::environmentValue($prefix . '_CLIENT_SECRET')
+            ),
+            'redirect_uri' => self::redirectUri(
+                $provider,
+                self::configuredValue(
+                    $providerConfig['redirect_uri'] ?? null,
+                    self::environmentValue($prefix . '_REDIRECT_URI')
+                )
+            ),
         ];
+    }
+
+    private static function redirectUri(string $provider, string $configuredUri): string
+    {
+        if ($configuredUri !== '') {
+            return $configuredUri;
+        }
+
+        $host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+        if ($host === '' || preg_match('/[\x00-\x20\x7f]/', $host)) {
+            return '';
+        }
+
+        $forwardedProto = strtolower(trim((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')));
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || $forwardedProto === 'https'
+            || (string)($_SERVER['SERVER_PORT'] ?? '') === '443';
+        $scheme = $isHttps ? 'https' : 'http';
+
+        $scriptName = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+        $basePath = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+        $basePath = $basePath === '/' ? '' : $basePath;
+
+        return $scheme . '://' . $host . $basePath . '/oauth-' . rawurlencode($provider) . '-callback';
+    }
+
+    private static function configuredValue(mixed $localValue, string $environmentValue): string
+    {
+        $local = is_string($localValue) ? trim($localValue) : '';
+        return $local !== '' ? $local : $environmentValue;
+    }
+
+    private static function isValidRedirectUri(string $redirectUri): bool
+    {
+        if ($redirectUri === '') {
+            return false;
+        }
+
+        $parts = parse_url($redirectUri);
+        if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])) {
+            return false;
+        }
+
+        return in_array(strtolower($parts['scheme']), ['http', 'https'], true);
     }
 
     private static function environmentValue(string $key): string
     {
         $value = getenv($key);
-        return is_string($value) ? trim($value) : '';
+        if (is_string($value) && trim($value) !== '') {
+            return trim($value);
+        }
+        if (isset($_ENV[$key]) && is_string($_ENV[$key])) {
+            $value = trim($_ENV[$key]);
+            if ($value !== '') {
+                return $value;
+            }
+        }
+        if (isset($_SERVER[$key]) && is_string($_SERVER[$key])) {
+            $value = trim($_SERVER[$key]);
+            if ($value !== '') {
+                return $value;
+            }
+        }
+        return '';
     }
 
     private static function providerName(string $provider): string

@@ -66,6 +66,37 @@ jobs:
           Path("models/database.local.php").write_text(php, encoding="utf-8")
           PY
 
+      - name: Create runtime OAuth config
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REDIRECT_URI: ${{ secrets.GOOGLE_REDIRECT_URI }}
+        run: |
+          if [ -z "$GOOGLE_CLIENT_ID" ] || [ -z "$GOOGLE_CLIENT_SECRET" ] || [ -z "$GOOGLE_REDIRECT_URI" ]; then
+            echo "::warning::Google sign-in is disabled until GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI are configured in repository Actions secrets."
+          fi
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          from pathlib import Path
+
+          client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+          client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+          redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
+
+          config = {
+              "google": {
+                  "client_id": client_id,
+                  "client_secret": client_secret,
+                  "redirect_uri": redirect_uri,
+              }
+          }
+          payload = base64.b64encode(json.dumps(config, separators=(",", ":")).encode("utf-8")).decode("ascii")
+          php = "<?php\ndeclare(strict_types=1);\nreturn json_decode(base64_decode('" + payload + "'), true, 512, JSON_THROW_ON_ERROR);\n"
+          Path("models/oauth.local.php").write_text(php, encoding="utf-8")
+          PY
+
       - name: Upload site to InfinityFree
         uses: SamKirkland/FTP-Deploy-Action@a51268f67f6605236975928ae28b0f7e9971d50a
         with:
