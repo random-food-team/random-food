@@ -397,7 +397,12 @@ private function handleImageUpload(string $fieldName): string
         }
 
         if (isset($_GET['error'])) {
-            $_SESSION['randomfood_flash'] = 'Bạn đã hủy đăng nhập bằng ' . ($provider === 'google' ? 'Google.' : 'Facebook.');
+            $errorCode = strtolower(trim((string)($_GET['error'] ?? '')));
+            if ($errorCode === 'access_denied') {
+                $_SESSION['randomfood_flash'] = 'Bạn đã hủy đăng nhập bằng ' . ($provider === 'google' ? 'Google.' : 'Facebook.');
+            } else {
+                $_SESSION['randomfood_flash'] = 'Nhà cung cấp không thể hoàn tất đăng nhập. Vui lòng thử lại.';
+            }
             $this->redirect('login');
         }
 
