@@ -26,5 +26,9 @@ try {
 } catch (Throwable $error) {
     error_log('Unhandled application error: ' . $error->getMessage());
     http_response_code(500);
-    echo '<h1>Ứng dụng đã gặp lỗi</h1><p>Vui lòng thử lại sau. Nếu lỗi còn tiếp tục, liên hệ quản trị viên.</p>';
+    echo '<h1>Ứng dụng đã gặp lỗi</h1><p>' . htmlspecialchars(
+        get_class($error) . ': ' . $error->getMessage(),
+        ENT_QUOTES | ENT_SUBSTITUTE,
+        'UTF-8'
+    ) . '</p>';
 }
