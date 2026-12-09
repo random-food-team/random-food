@@ -8,7 +8,7 @@ final class RandomFoodOAuthProvider
         $settings = self::settings($provider);
         return $settings['client_id'] !== ''
             && $settings['client_secret'] !== ''
-            && $settings['redirect_uri'] !== '';
+            && self::isValidRedirectUri($settings['redirect_uri']);
     }
 
     public static function start(string $provider): never
@@ -54,6 +54,7 @@ final class RandomFoodOAuthProvider
             || !isset($savedState['value'], $savedState['created_at'])
             || !is_string($savedState['value'])
             || !is_int($savedState['created_at'])
+            || $savedState['created_at'] > time()
             || time() - $savedState['created_at'] > 600
             || !hash_equals($savedState['value'], $state)) {
             throw new RuntimeException('Phiên đăng nhập mạng xã hội đã hết hạn. Vui lòng thử lại.');
@@ -87,7 +88,8 @@ final class RandomFoodOAuthProvider
                 null,
                 ['Authorization: Bearer ' . $token['access_token']]
             );
-            if (($profile['email_verified'] ?? false) !== true) {
+            $emailVerified = $profile['email_verified'] ?? false;
+            if (!($emailVerified === true || $emailVerified === 1 || $emailVerified === 'true')) {
                 throw new RuntimeException('Tài khoản Google cần có email đã xác minh.');
             }
         } else {
@@ -148,6 +150,20 @@ final class RandomFoodOAuthProvider
     {
         $local = is_string($localValue) ? trim($localValue) : '';
         return $local !== '' ? $local : $environmentValue;
+    }
+
+    private static function isValidRedirectUri(string $redirectUri): bool
+    {
+        if ($redirectUri === '') {
+            return false;
+        }
+
+        $parts = parse_url($redirectUri);
+        if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])) {
+            return false;
+        }
+
+        return in_array(strtolower($parts['scheme']), ['http', 'https'], true);
     }
 
     private static function environmentValue(string $key): string

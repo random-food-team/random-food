@@ -342,4 +342,95 @@ final class AppController extends BaseController
         }
         $this->redirect($redirectPage, $params);
     }
+
+    private function handleImageUpload(string $fieldName): string
+    {
+        if (empty($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
+            return '';
+        }
+        $file = $_FILES[$fieldName];
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return '';
+        }
+        if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+            throw new RuntimeException('Tải ảnh lên thất bại, vui lòng thử lại.');
+        }
+        if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
+            throw new RuntimeException('Ảnh quá lớn (tối đa 5MB).');
+        }
+
+        $ext = strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+            throw new RuntimeException('Chỉ hỗ trợ ảnh định dạng JPG, PNG, WEBP hoặc GIF.');
+        }
+
+        $uploadDir = __DIR__ . '/../assets/uploads';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+            throw new RuntimeException('Không thể tạo thư mục lưu ảnh.');
+        }
+
+        $filename = 'meal-' . bin2hex(random_bytes(6)) . '.' . $ext;
+        $targetPath = $uploadDir . '/' . $filename;
+        if (!move_uploaded_file((string)$file['tmp_name'], $targetPath)) {
+            throw new RuntimeException('Không thể lưu file ảnh tải lên.');
+        }
+
+        return 'assets/uploads/' . $filename;
+    }
+
+    private function handleOAuthRoute(string $page): never
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+            $_SESSION['randomfood_flash'] = 'Yêu cầu đăng nhập không hợp lệ. Vui lòng thử lại.';
+            $this->redirect('login');
+        }
+
+        $provider = strpos($page, 'google') !== false ? 'google' : 'facebook';
+        if ($page === 'oauth-' . $provider) {
+            try {
+                RandomFoodOAuthProvider::start($provider);
+            } catch (RuntimeException $error) {
+                $_SESSION['randomfood_flash'] = $error->getMessage();
+                $this->redirect('login');
+            }
+        }
+
+        if (isset($_GET['error'])) {
+            $errorCode = strtolower(trim((string)($_GET['error'] ?? '')));
+            if ($errorCode === 'access_denied') {
+                $_SESSION['randomfood_flash'] = 'Bạn đã hủy đăng nhập bằng ' . ($provider === 'google' ? 'Google.' : 'Facebook.');
+            } else {
+                $_SESSION['randomfood_flash'] = 'Nhà cung cấp không thể hoàn tất đăng nhập. Vui lòng thử lại.';
+            }
+            $this->redirect('login');
+        }
+
+        try {
+            $code = (string)($_GET['code'] ?? '');
+            if ($code === '') {
+                throw new RuntimeException('Không nhận được mã xác thực. Vui lòng thử đăng nhập lại.');
+            }
+            $identity = RandomFoodOAuthProvider::identityFromCallback(
+                $provider,
+                $code,
+                (string)($_GET['state'] ?? '')
+            );
+            $this->model->loginWithOAuth($identity['name'], $identity['email']);
+            $_SESSION['randomfood_flash'] = 'Đăng nhập thành công bằng ' . ($provider === 'google' ? 'Google.' : 'Facebook.');
+            $this->redirect($this->model->isAdmin() ? 'admin' : 'profile');
+        } catch (PDOException $error) {
+            error_log($error->getMessage());
+            $_SESSION['randomfood_flash'] = 'Không thể tạo hoặc truy cập tài khoản. Vui lòng thử lại.';
+            $this->redirect('login');
+        } catch (RuntimeException $error) {
+            $_SESSION['randomfood_flash'] = $error->getMessage();
+            $this->redirect('login');
+        }
+    }
+
+    private function redirect(string $page, array $params = []): never
+    {
+        header('Location: ' . route_url($page, $params), true, 303);
+        exit;
+    }
 }
