@@ -139,11 +139,38 @@ final class RandomFoodOAuthProvider
                 $providerConfig['client_secret'] ?? null,
                 self::environmentValue($prefix . '_CLIENT_SECRET')
             ),
-            'redirect_uri' => self::configuredValue(
-                $providerConfig['redirect_uri'] ?? null,
-                self::environmentValue($prefix . '_REDIRECT_URI')
+            'redirect_uri' => self::redirectUri(
+                $provider,
+                self::configuredValue(
+                    $providerConfig['redirect_uri'] ?? null,
+                    self::environmentValue($prefix . '_REDIRECT_URI')
+                )
             ),
         ];
+    }
+
+    private static function redirectUri(string $provider, string $configuredUri): string
+    {
+        if ($configuredUri !== '') {
+            return $configuredUri;
+        }
+
+        $host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+        if ($host === '' || preg_match('/[\x00-\x20\x7f]/', $host)) {
+            return '';
+        }
+
+        $forwardedProto = strtolower(trim((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')));
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || $forwardedProto === 'https'
+            || (string)($_SERVER['SERVER_PORT'] ?? '') === '443';
+        $scheme = $isHttps ? 'https' : 'http';
+
+        $scriptName = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+        $basePath = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+        $basePath = $basePath === '/' ? '' : $basePath;
+
+        return $scheme . '://' . $host . $basePath . '/oauth-' . rawurlencode($provider) . '-callback';
     }
 
     private static function configuredValue(mixed $localValue, string $environmentValue): string
