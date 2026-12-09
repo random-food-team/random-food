@@ -1,17 +1,19 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/FoodModel.php';
-require_once __DIR__ . '/../models/OAuthProvider.php';
 require_once __DIR__ . '/../views/shared.php';
 
-final class AppController
+/**
+ * AppController điều phối luồng request, phân quyền và xử lý các hành động người dùng / quản trị.
+ */
+final class AppController extends BaseController
 {
     private FoodModel $model;
     private array $pages = [
         'home', 'explore', 'random', 'detail', 'login', 'register', 'profile',
         'favorites', 'history', 'admin', 'meals', 'categories', 'users', 'reviews', 'settings',
-        'oauth-google', 'oauth-google-callback', 'oauth-facebook', 'oauth-facebook-callback',
     ];
 
     public function __construct()
@@ -31,10 +33,6 @@ final class AppController
             $params = $_GET;
             unset($params['page']);
             $this->redirect($page, $params);
-        }
-
-        if (in_array($page, ['oauth-google', 'oauth-google-callback', 'oauth-facebook', 'oauth-facebook-callback'], true)) {
-            $this->handleOAuthRoute($page);
         }
 
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($page, ['login', 'register'], true) && $this->model->state()['user']) {
@@ -72,6 +70,7 @@ final class AppController
         $userReviews = ($page === 'profile' && $state['user']) ? $this->model->reviewsForUser($state['user']['id']) : [];
         $userSuggestions = ($page === 'profile' && $state['user']) ? $this->model->suggestionsForUser($state['user']['id']) : [];
         $pendingSuggestions = ($page === 'meals' && $this->model->isAdmin()) ? $this->model->pendingSuggestions() : [];
+        $adminStats = ($page === 'admin' && $this->model->isAdmin()) ? $this->model->adminGlobalStats() : ['favorites' => 0, 'history' => 0, 'pendingSuggestions' => 0];
         $editMeal = ($page === 'meals' && $this->model->isAdmin() && isset($_GET['edit'])) ? $this->model->meal((string)$_GET['edit']) : null;
         $editCategory = null;
         if ($page === 'categories' && $this->model->isAdmin() && isset($_GET['edit'])) {
@@ -344,7 +343,7 @@ final class AppController
         $this->redirect($redirectPage, $params);
     }
 
-private function handleImageUpload(string $fieldName): string
+    private function handleImageUpload(string $fieldName): string
     {
         if (empty($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
             return '';

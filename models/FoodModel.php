@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/Database.php';
+require_once __DIR__ . '/BaseModel.php';
 
 function rf_lower(string $value): string
 {
@@ -28,13 +28,17 @@ function rf_substr(string $value, int $length): string
     return implode('', array_slice($characters ?: [], 0, $length));
 }
 
-final class FoodModel
+/**
+ * FoodModel xử lý toàn bộ nghiệp vụ dữ liệu món ăn, danh mục, người dùng, yêu thích, lịch sử và đánh giá.
+ */
+final class FoodModel extends BaseModel
 {
-    private PDO $db;
-
+    /**
+     * Khởi tạo Model và chuẩn hóa mảng session cho khách.
+     */
     public function __construct()
     {
-        $this->db = Database::connect();
+        parent::__construct();
         if (!isset($_SESSION['randomfood']) || !is_array($_SESSION['randomfood'])) {
             $_SESSION['randomfood'] = [];
         }
@@ -193,9 +197,10 @@ final class FoodModel
         $description = trim($description) !== '' ? trim($description) : 'Món ' . rf_lower($categoryInfo['name']) . ' mới được thêm vào thực đơn.';
         $image = trim($image);
 
+        $price = $this->formatPrice($price);
         $statement = $this->db->prepare(
-            'INSERT INTO meals (id, category_id, name, emoji, price, location, prep_time, description, image)
-             VALUES (:id, :category_id, :name, :emoji, :price, :location, :prep_time, :description, :image)'
+            'INSERT INTO meals (id, category_id, name, emoji, rating, review_count, price, location, prep_time, description, image)
+             VALUES (:id, :category_id, :name, :emoji, 0.0, 0, :price, :location, :prep_time, :description, :image)'
         );
         $statement->execute([
             'id' => 'custom-' . bin2hex(random_bytes(6)),
@@ -237,6 +242,7 @@ final class FoodModel
         }
 
         $finalImage = trim($image) !== '' ? trim($image) : (string)$existing['image'];
+        $formattedPrice = trim($price) !== '' ? $this->formatPrice($price) : (string)$existing['price'];
 
         $statement = $this->db->prepare(
             'UPDATE meals
@@ -250,7 +256,7 @@ final class FoodModel
             'category_id' => $category,
             'name' => $name,
             'emoji' => $categoryInfo['emoji'],
-            'price' => trim($price) !== '' ? trim($price) : (string)$existing['price'],
+            'price' => $formattedPrice,
             'location' => $location,
             'prep_time' => trim($prepTime) !== '' ? trim($prepTime) : (string)$existing['time'],
             'description' => trim($description) !== '' ? trim($description) : (string)$existing['description'],
@@ -856,8 +862,8 @@ final class FoodModel
         $emoji = $categoryInfo['emoji'] ?? '🍽️';
 
         $insert = $this->db->prepare(
-            'INSERT INTO meals (id, category_id, name, emoji, price, location, prep_time, description, image)
-             VALUES (:id, :category_id, :name, :emoji, :price, :location, :prep_time, :description, :image)'
+            'INSERT INTO meals (id, category_id, name, emoji, rating, review_count, price, location, prep_time, description, image)
+             VALUES (:id, :category_id, :name, :emoji, 0.0, 0, :price, :location, :prep_time, :description, :image)'
         );
         $insert->execute([
             'id' => 'custom-' . bin2hex(random_bytes(6)),
@@ -932,6 +938,36 @@ final class FoodModel
         if ($stmt->rowCount() === 0) {
             throw new RuntimeException('Không tìm thấy tài khoản để xóa.');
         }
+    }
+
+
+    public function adminGlobalStats(): array
+    {
+        $this->ensureSuggestionsTable();
+        $totalFavorites = (int)$this->db->query('SELECT COUNT(*) FROM favorites')->fetchColumn();
+        $totalHistory = (int)$this->db->query('SELECT COUNT(*) FROM random_history')->fetchColumn();
+        $pendingSuggestions = (int)$this->db->query("SELECT COUNT(*) FROM meal_suggestions WHERE status = 'pending'")->fetchColumn();
+
+        return [
+            'favorites' => $totalFavorites,
+            'history' => $totalHistory,
+            'pendingSuggestions' => $pendingSuggestions,
+        ];
+    }
+
+
+    private function formatPrice(string $price): string
+    {
+        $price = trim($price);
+        if ($price === '') {
+            return '35.000–55.000đ';
+        }
+        $clean = preg_replace('/\s+/u', '', $price) ?? $price;
+        if (preg_match('/^(\d+)([đdĐ]?)$/u', $clean, $m)) {
+            $num = (int)$m[1];
+            return number_format($num, 0, ',', '.') . 'đ';
+        }
+        return str_replace(['Đ', 'd'], 'đ', $price);
     }
 
     private function currentUser(): ?array
