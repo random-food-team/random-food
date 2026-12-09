@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/FoodModel.php';
+require_once __DIR__ . '/../models/OAuthProvider.php';
 require_once __DIR__ . '/../views/shared.php';
 
 /**
