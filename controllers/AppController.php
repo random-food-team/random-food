@@ -15,6 +15,7 @@ final class AppController extends BaseController
     private array $pages = [
         'home', 'explore', 'random', 'detail', 'login', 'register', 'profile',
         'favorites', 'history', 'admin', 'meals', 'categories', 'users', 'reviews', 'settings',
+        'oauth-google', 'oauth-google-callback', 'oauth-facebook', 'oauth-facebook-callback',
     ];
 
     public function __construct()
@@ -34,6 +35,10 @@ final class AppController extends BaseController
             $params = $_GET;
             unset($params['page']);
             $this->redirect($page, $params);
+        }
+
+        if (in_array($page, ['oauth-google', 'oauth-google-callback', 'oauth-facebook', 'oauth-facebook-callback'], true)) {
+            $this->handleOAuthRoute($page);
         }
 
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($page, ['login', 'register'], true) && $this->model->state()['user']) {
