@@ -3,10 +3,10 @@ $pendingReviews = count(
     array_filter(
         $state['reviews'],
         static fn(array $review): bool =>
-            $review['status'] === 'Chờ duyệt'
+            $review['status'] === 'Đang ẩn'
     )
 );
-$hiddenReviews = count(array_filter($state['reviews'], static fn(array $review): bool => $review['status'] !== 'Đã duyệt'));
+?>
 
 <div class="stat-grid">
 
