@@ -52,6 +52,9 @@ $activePrice = (string)($_GET['price_range'] ?? 'all');
         <button class="button button-primary" type="submit">⤨ &nbsp; Thử món khác</button>
         <a class="button button-light" href="<?= h(route_url('detail', ['id' => $randomMeal['id']])) ?>">Xem chi tiết ↗</a>
         <button class="button button-light share-copy-btn" type="button" data-share-url="<?= h(absolute_url(route_url('detail', ['id' => $randomMeal['id']]))) ?>">📋 Sao chép link</button>
+        <?php /* [MỚI THÊM] Nút mở Google Maps tìm quán gần đây theo tên món vừa random (mở tab mới, không ảnh hưởng DB/Controller) */ ?>
+        <a class="button button-light" target="_blank" rel="noopener noreferrer" href="<?= h('https://www.google.com/maps/search/?api=1&query=' . urlencode($randomMeal['name'] . ' gần đây')) ?>">📍 Tìm quán gần đây</a>
+        <?php /* [HẾT PHẦN MỚI THÊM] */ ?>
       </div>
     </form>
   </section>
