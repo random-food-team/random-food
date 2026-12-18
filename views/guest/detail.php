@@ -45,6 +45,9 @@
         <a class="button button-light" href="#review-form">☆ Viết đánh giá</a>
         <?= post_form_open('pick-random', 'random') ?><button class="button button-light" type="submit">⤨ Random món khác</button></form>
         <button class="button button-light share-copy-btn" type="button" data-share-url="<?= h(absolute_url(route_url('detail', ['id' => $currentMeal['id']]))) ?>">📋 Chia sẻ</button>
+        <?php /* [MỚI THÊM] Nút mở Google Maps tìm quán gần đây theo tên món đang xem (mở tab mới, không ảnh hưởng DB/Controller) */ ?>
+        <a class="button button-light" target="_blank" rel="noopener noreferrer" href="<?= h('https://www.google.com/maps/search/?api=1&query=' . urlencode($currentMeal['name'] . ' gần đây')) ?>">📍 Tìm quán gần đây</a>
+        <?php /* [HẾT PHẦN MỚI THÊM] */ ?>
       </div>
       <form class="review-form" id="review-form" method="post" action="<?= h(route_url('detail', ['id' => $currentMeal['id']])) ?>">
         <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>"><input type="hidden" name="action" value="add-review"><input type="hidden" name="return_page" value="detail"><input type="hidden" name="id" value="<?= h($currentMeal['id']) ?>">
